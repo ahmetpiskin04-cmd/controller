@@ -1,0 +1,70 @@
+JARVIS / CONTROLLER - TUM OZELLIKLER (25 Kasim 2026, APK 1.66)
+=================================================================
+Kaynak: docs/OZELLIKLER.md, docs/KOMUTLAR.md, kod ve notlar. Telefonda denenmemis olanlar icin DENENECEKLER.md'ye bak.
+
+SES VE DINLEME
+- Uyandirma: "Jarvis" kelimesi, cihazda ve internetsiz (Vosk). Yanlis uyanmayi azaltan tuzak kelimeler, guven puani, gurultu esigi.
+- Muzik calarken de uyanma. "Yanlis anladin" ile hatali komutu isaretleme.
+- Sohbet modu: tek uyandirmadan sonra surekli dinler. 4 sn sessizlikte ya da art arda 2 anlasilmayan komutta biter. "Tesekkurler", "gorusuruz" gibi sozler de bitirir.
+- Araya girme: "dur", "sus" ve benzeri sozler.
+- Tanima: Turkce Google konusma tanima. Konusma yalnizca telefonun Google sesiyle. "Efendim" uslubu. "Xbox" "x baks" diye okunur.
+- Jarvis'in sesi ayri yukseltilebilir.
+
+BEYIN
+- Sira: ogrenilmis cevaplar, hizli kurallar, Gemini/NVIDIA, kural yedegi.
+- Hafiza: "hatirla: ...", "hakkimda ne biliyorsun". Esya yeri hafizasi ("anahtari cekmeceye koydum" -> "anahtar nerede").
+- Cevrimdisi mod: hub'a ulasilamazsa temel telefon komutlari telefonda calisir.
+
+TELEFON KONTROLU
+- Alarm, hatirlatici, zamanlayici, pomodoro, uyku zamanlayici, kronometre.
+- Fener, ekrani kapat/kilitle, ses seviyesi, rahatsiz etme, pil, "telefonu bul".
+- "Bu sarki ne" ile sarki tanima, takvim okuma ve etkinlik ekleme.
+- Arama, SMS, WhatsApp mesaji, son ve cevapsiz aramalar.
+- Bildirimleri okuma ve cevap verme.
+- Ada gore sarki calma ("tarkan simarik cal"), muzik komutlari (sonraki, onceki, durdur).
+
+BILGISAYAR KONTROLU
+- Ac, kilitle, uyut, yeniden baslat, kapat (onay bilerek yok), Wake-on-LAN.
+- Uygulama ac/kapat, site acma, YouTube'da arama ve oynatma.
+- Parlaklik (ViewSonic'te gercek, Casper'da yazilimla karartma), mavi isik filtresi, ekrani kapatma.
+- Ses, pencere yonetimi, masaustunu gosterme, ekran goruntusu.
+- Sistem durumu (islemci, RAM, disk, acik kalma suresi).
+- Pano ozetleme, cevirme, okuma.
+
+AKILLI EV
+- Robot supurge: baslat, durdur, sarja gonder, konum ve pil, guclu mod.
+- Xbox: "Xbox'u ac" ve "Xbox'u kapat" (Xbox Live bulut yolu; konsolda "Ev Xbox'um" ve Instant-on gerekir).
+- TV: "TV'yi ac/kapat" Xbox'a gider, TV HDMI-CEC ile onunla acilip kapanir. (TV'yi dugmesinden kapatirsan CEC dinlemez; kumandayla kapat.)
+- Sahneler ve rutinler: film modu, oyun modu, calisma modu, gunaydin, iyi geceler, cikiyorum, eve geldim, ders calisiyorum, oyun oynayacagim.
+
+BILGI VE YARDIMCILAR
+- Saat, tarih, hafta, bayrama kac gun var, resmi tatil.
+- Hesap makinesi, birim cevirme.
+- Hava durumu (sehir ayarlanabilir), haberler, doviz.
+- Borsa ve altin fiyati, fiyat alarmi ("bimas 400 olunca haber ver").
+- Alisveris listesi, not alma, Vikipedi bilgisi.
+- "Gunun ozeti", "evde durum ne".
+- Zamanlanmis rutinler ("her sabah 8'de gunaydin de").
+- Sohbet: fikra, zar, yazi tura, "sen kimsin".
+
+PROAKTIF UYARILAR (kendiliginden soyler)
+- Bugun ya da yarin yagmur.
+- Telefon pili %15 alti ve sarjda degil.
+- Fiyat alarmi tetiklenince.
+- Robot ve disk/bellek uyarilari.
+
+GUVENLIK
+- PIN, misafir PIN'i (yalnizca saat, hava, medya, ses, parlaklik, mod, sohbet).
+- Gizli anahtarlar proje ve OneDrive disinda. Bildirimler diske yazilmaz.
+- Tehlikeli PC komutlari engelli.
+
+UYGULAMA
+- Hub ve APK uygulama icinden guncellenir. Iki adres (ev Wi-Fi ve Tailscale) arasinda otomatik gecis.
+- Ayarlar, Tani ekrani, sadelestirilmis sekmeler.
+
+BILINEN BOSLUKLAR
+- Wi-Fi, Bluetooth, ucak modunu sesle acip kapatma.
+- Yol tarifi, yeni kisiye WhatsApp yazma.
+- RGB serit (kumandali, Wi-Fi'siz), tavan paneli, TV'nin sesi ve kanali.
+- Konusmaci tanima.
+- Kalan is: APK 1.58-1.66 davranislarinin cihazda test edilmesi.

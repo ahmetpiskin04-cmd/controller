@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13+ temalı ikon: tek renk halka ve ses çubukları -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M231.69,118.13 A140,140 0 0 1 395.75,247.70 M387.64,303.66 A140,140 0 0 1 194.08,381.56 M149.02,346.30 A140,140 0 0 1 178.53,139.39"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="14" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M187,237 a9,9 0 0 1 18,0 V275 a9,9 0 0 1 -18,0 Z M217,213 a9,9 0 0 1 18,0 V299 a9,9 0 0 1 -18,0 Z M247,191 a9,9 0 0 1 18,0 V321 a9,9 0 0 1 -18,0 Z M277,213 a9,9 0 0 1 18,0 V299 a9,9 0 0 1 -18,0 Z M307,237 a9,9 0 0 1 18,0 V275 a9,9 0 0 1 -18,0 Z" />
+</vector>

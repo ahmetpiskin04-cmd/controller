@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Controller: Android uygulaması (WebView arayüz + arka plan dinleyici)
+def signing = new Properties()
+def signingFile = new File(System.getProperty('user.home'), '.evim/android-signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace 'com.evim.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.evim.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 71
+        versionName '1.70'
+        ndk { abiFilters 'arm64-v8a' }      // yalnızca arm64: Vosk yerel kütüphanesi apk'yı büyütmesin
+    }
+
+    signingConfigs {
+        release {
+            if (signing.getProperty('storeFile')) {
+                storeFile file(signing.getProperty('storeFile'))
+                storePassword signing.getProperty('storePassword')
+                keyAlias signing.getProperty('keyAlias')
+                keyPassword signing.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds = false
+    }
+}
+
+dependencies {
+    // "Hey Controller" uyandırma kelimesi: çevrimdışı konuşma tanıma (Vosk)
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
+    implementation 'net.java.dev.jna:jna:5.13.0@aar'
+}

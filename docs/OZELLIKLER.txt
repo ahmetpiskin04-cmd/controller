@@ -1,0 +1,258 @@
+﻿===============================================================================
+ CONTROLLER SESLİ ASİSTAN — TÜM ÖZELLİKLER
+ (Sürüm: uygulama 1.21 · testler: npm test)
+===============================================================================
+
+DURUM NOTU (dürüst özet)
+  Aşağıdaki her şey bilgisayarda, gerçek sunucu koduyla otomatik testlerden
+  geçti. Telefon tarafı (alarm çalması, arama, SMS, takvim, bildirimler, konuşmayı
+  kesme, hızlı ayar karosu, çevrimdışı mod) derlendi ama TELEFONDA henüz
+  denenmedi. Web arayüzünün yeni bölümleri (liste, tanı, misafir PIN, yeni
+  anahtarlar) tarayıcıda çalıştırılmadı, yalnızca sözdizimi doğrulandı.
+  İlk kurulumda "docs/KURULUM.md" içindeki 5 dakikalık deneme listesini yap.
+
+
+1) PARÇALAR
+-------------------------------------------------------------------------------
+  * Hub (server.js)        Yedek telefonda (Termux) çalışır. Komutu anlar,
+                           yapay zekâya sorar, sesi üretir/saklar, listeleri
+                           ve ayarları tutar.
+  * Ajan (agent/agent.js)  Bilgisayarda çalışır (Görev: EvimAgent, port 3100).
+                           Bilgisayarı yönetir: uygulama, ses, ekran, kilit...
+  * Uygulama (APK)         Konuştuğun telefonda. "Hey Jarvis"i dinler, komutu
+                           hub'a gönderir, cevabı okur, telefon işlerini yapar.
+  * Web arayüzü            Uygulamanın içinde ya da tarayıcıda; sekmeler ve
+                           Ayarlar ekranı (PIN ile giriş).
+
+
+2) KONUŞMA VE UYANDIRMA
+-------------------------------------------------------------------------------
+  * "Hey Jarvis" (Ayarlar'dan başka cümle seçilebilir): uygulama kapalıyken
+    bile arka planda dinler (çevrimdışı Vosk modeli, internet gerekmez).
+  * Sohbet modu: bir kez seslenince her cevaptan sonra yeniden dinler; sen
+    susana, "sağ ol / teşekkürler / görüşürüz / bu kadar / yeter / sohbeti
+    bitir" diyene ya da 20 tur dolana kadar. Ayarlar'dan kapatılabilir.
+  * Konuşmayı kesme: cevap okunurken "Hey Jarvis" dersen susar ve dinler.
+  * Hızlı ayar karosu "Asistan": bildirim çubuğundan dokununca uyandırma
+    cümlesi beklemeden dinler.
+  * Hassas uyandırma: normal sesle, biraz uzaktan seslenmek yeter (ses 4 kat
+    yükseltilir).
+  * Birden çok komut tek cümlede: "sesi kıs ve parlaklığı azalt".
+  * Bağlam: son 8 konuşma, 5 dakika hatırlanır ("bir de ana ekranı da").
+  * Üslup: "Emredersiniz efendim / Buyurun efendim / Üzgünüm efendim"
+    (Ayarlar'dan kapatılabilir).
+
+
+3) ANLAMA SIRASI (nasıl düşünür)
+-------------------------------------------------------------------------------
+  1. Kısa (<=5 kelime) ve net komutlar KURALLA anında çalışır (~5 ms).
+  2. Sayı/saat içeren işler (alarm, zamanlayıcı, hesap, birim, kısa liste)
+     her zaman kuralla çalışır; yapay zekâ bunlarda saati yanlış çevirebiliyor.
+  3. Öğrenilmiş komutlar: yapay zekânın bir kez çözdüğü cihaz cümleleri
+     saklanır, sonra yapay zekâsız ve internetsiz ~3 ms'de çalışır.
+  4. Serbest cümleler yapay zekâya gider: Nemotron (NVIDIA) -> yavaşsa
+     mistral-large-4 ile yarış -> gpt-oss -> Gemini -> yerel kurallar.
+  5. Yapay zekâ yalnızca beyaz listedeki işlevleri çağırabilir; uydurma
+     değer/ "yaptım" cümleleri yakalanır.
+  6. Hub'a ulaşılamazsa telefon işlerini uygulama kendisi anlar (çevrimdışı).
+
+
+4) BİLGİSAYAR KOMUTLARI (bilgisayar açıkken)
+-------------------------------------------------------------------------------
+  Ekran ve ses
+    parlaklığı yüzde 40 yap · yan ekranı kıs · mavi ışığı aç/kapat
+    ekranı kapat/aç (ana/yan monitör ayrı) · sesi yüzde 30 yap · sesi aç/kıs
+    sessize al
+  Modlar (parlaklık + mavi ışık + ses birlikte)
+    film modu · oyun modu · çalışma modu · gece modu · normal mod
+  Uygulamalar
+    discordu aç · chrome'u kapat · hesap makinesini aç · tarayıcıyı aç
+    (yalnızca kurulu ve güvenli uygulamalar; komut istemi, PowerShell,
+     kayıt defteri vb. bilerek yok; kapatma nazik, zorla öldürme yok)
+  Medya ve web
+    müziği durdur/sonraki/önceki · youtube'u aç · youtube'dan tarkan şımarık
+    aç (ilk videoyu açar) · youtube'da kedi videoları ara · netflix aç
+  Pencere
+    pencereyi büyüt / küçült / sola yasla / sağa yasla / diğer monitöre taşı
+    masaüstünü göster · ekran görüntüsü al
+  Sistem bilgisi
+    diskte ne kadar yer var · işlemci / bellek ne durumda · bilgisayar ne
+    zamandır açık · sistem durumu
+  Güç
+    bilgisayarı aç (uyandır) · kilitle · uyut · kapat · yeniden başlat · iptal et
+    (kapat/yeniden başlat ONAY SORMAZ; 5 saniye gecikmeli, "iptal et" durdurur.
+     Onayı geri istersen hub.json: "confirmPower": true)
+
+
+5) TELEFON KOMUTLARI (konuştuğun telefonun kendisi)
+-------------------------------------------------------------------------------
+    telefonun ekranını kapat / telefonu kilitle   (Ayarlar'dan cihaz yöneticisi izni)
+    el fenerini aç / kapat
+    telefonun sesini kıs / aç / yüzde 40 yap / sessize al
+    pil ne durumda · telefonun şarjı kaç
+    rahatsız etme modunu aç / kapat              (Ayarlar'dan izin)
+  Not: "ekranı kapat" ve "sesi aç" (telefon demeden) BİLGİSAYAR komutudur.
+
+
+6) ALARM, ZAMANLAYICI, HATIRLATICI
+-------------------------------------------------------------------------------
+  Alarm (sistemin alarm düzenine kurulur; uygulama kapalıyken ve telefon yeniden
+  başlayınca da çalar; bildirim sesi ~2 dakika tekrarlar)
+    yarın sabah 7 buçukta alarm kur · akşam 8de alarm kur · beni yediye uyandır
+    alarmı saat 6:45e kur · bu gece 11de alarm · alarmlarım neler · alarmı iptal et
+  Tekrarlayan alarm/hatırlatıcı (her çalışta bir sonrakine kurulur)
+    her gün sabah 9da ilaç içmemi hatırlat · hafta içi her gün 7de alarm kur
+    her pazartesi akşam 6da spora gitmemi hatırlat · hafta sonu 10 buçukta alarm kur
+  Ayarlar -> "Alarm ve zamanlayıcılar": hepsini listeler, tek tek silebilirsin.
+  Zamanlayıcı / hatırlatıcı (en çok 12 saat, aynı anda 12 kayıt)
+    10 dakika sonra hatırlat · yarım saat sonra çamaşırları hatırlat
+    5 dakikalık zamanlayıcı kur · bir buçuk saat sonra su içmemi hatırlat
+    zamanlayıcıda ne kadar kaldı · zamanlayıcıyı iptal et
+  Pomodoro
+    pomodoro başlat (25 dk) · 50 dakikalık pomodoro
+
+
+7) LİSTELER VE NOTLAR (sunucuda saklanır, Ayarlar'dan da yönetilir)
+-------------------------------------------------------------------------------
+    alışveriş listesine süt ve ekmek ekle · yumurta alışveriş listesine ekle
+    listemde ne var · listeden süt çıkar · listeyi temizle
+    not al: yarın toplantı saat üçte · notlarımı oku · notlarımı sil
+
+
+8) ARAMA, MESAJ, TAKVİM
+-------------------------------------------------------------------------------
+  (Ayarlar'dan "Arama ve mesaj izinleri" ve "Takvim izni" verilmeli.)
+    anneyi ara · ahmet'i ara · ayşe hanımı ara
+    anneme mesaj gönder geç kalacağım · anneye mesaj gönder (ne yazayım? diye sorar)
+    son aramalarım · cevapsız aramalarım var mı
+    bugün takvimimde ne var · yarın toplantım var mı
+    yarın saat 3e toplantı ekle · takvime yarın sabah 8de doktor randevusu ekle
+    (dönem söylenmezse 1-7 arası saat öğleden sonra sayılır; "3" = 15:00)
+    Takvimde 15 dakika içinde başlayan etkinlik için kendiliğinden bildirim + sesli haber.
+  * Kişi eşleştirme telefonun içinde yapılır; rehber sunucuya/yapay zekâya gitmez.
+  * Varsayılan: ONAY SORMAZ, direkt arar/gönderir (Ayarlar'dan açılabilir).
+  * Birden fazla eşleşmede "Hangisi?" diye sorar.
+  * 112/110/155/156/177 gibi acil numaralar ve polis/ambulans/itfaiye ARANMAZ.
+  * Misafir PIN'iyle yapılamaz. Hub kapalıyken de arama çalışır.
+  * Uygulama ekranı açıkken (mikrofon düğmesi) çeviriciyi/mesaj ekranını
+    doldurup açar, sen dokunursun.
+
+
+9) RUTİNLER VE ZAMANLAMA
+-------------------------------------------------------------------------------
+    günaydın (selam + saat + ev şehrinin havası; bilgisayar açıksa normal mod)
+    iyi geceler (gece modu) · çıkıyorum (ekranlar kapanır) · eve geldim (ekranlar
+    açılır, normal mod) · ders çalışıyorum (çalışma modu) · oyun oynayacağım
+    bugünün özeti (tarih, saat, hava, haber başlıkları)
+    şehrimi İzmir yap
+  Zamanlanmış rutinler (cevabı telefon sesli söyler)
+    her sabah 7de günaydın rutinini çalıştır · her hafta içi akşam 11de iyi geceler
+    zamanlanmış rutinler neler · zamanlanmış rutinleri sil
+  Rutinleri özelleştirme (hub.json -> "routines")
+    adımlar: screens_off, screens_on, media_pause, robot_start, robot_dock,
+    robot_pause, pc_lock, pc_sleep, scene_film|game|work|night|normal,
+    volume_40, brightness_70
+  Eve gelince otomatik (Ayarlar, varsayılan KAPALI): ev ağına 20 dakikadan
+    uzun süre sonra dönünce "eve geldim" kendiliğinden çalışır.
+
+
+9b) KİŞİSEL HAFIZA VE PANO
+-------------------------------------------------------------------------------
+    hatırla: ben vejetaryenim · hakkımda ne biliyorsun · unut: vejetaryenim ·
+    hafızayı temizle   (en çok 30 kısa bilgi; yapay zekâ cevaplarında kullanılır)
+    panodakini oku / çevir / özetle   (bilgisayarın panosu; çeviri Türkçe<->İngilizce)
+    Misafir PIN'inde ikisi de kapalı.
+
+
+10) BİLGİ VE HESAP
+-------------------------------------------------------------------------------
+    saat kaç · bugün günlerden ne · yarın İstanbul'da hava nasıl olur
+    haberler · ekonomi haberleri · galatasaray maç sonucu haberleri
+    dolar kaç · 20 dolar kaç lira (Merkez Bankası kuru)
+    Atatürk kimdir (Vikipedi) · 12 çarpı 5 · 100 bölü 8 artı 3
+    5 mil kaç kilometre · 100 fahrenheit kaç celsius · 3 galon kaç litre
+    Genel sohbet ve bilgi soruları (yapay zekâ)
+
+
+11) EV CİHAZLARI
+-------------------------------------------------------------------------------
+  Robot süpürge: robotu başlat/durdur · şarja dön · robotu bul · robotun pili
+    kaç · robot sessiz/standart/orta/güçlü modda · robot rahatsız etme aç/kapat
+    (robot arızası olursa uyarı bildirimi gelir)
+  Xbox: Xbox açık mı · evde durum ne (bilgisayar + robot + Xbox özeti)
+  Kamera: web arayüzünde canlı görüntü.
+  Henüz YOK: TV (IR köprüsü gerekir), oda ışığı/lamba (akıllı ampul/priz
+    gerekir). "Işığı kapat" derse yapamadığını dürüstçe söyler.
+
+
+12) SES
+-------------------------------------------------------------------------------
+  * Zincir: EVREN voxcpm2 erkek sesi "emre" (Türkiye'de üretilir, internet,
+    PC gerekmez; ücretsiz dönem 1 Aralık 2026'ya kadar) -> Edge sinir sesi
+    -> Piper (çevrimdışı paket) -> telefonun kendi sesi.
+  * Cevap parçalı çalar: "Emredersiniz efendim" hazır sesten anında, asıl
+    cümle arkadan.
+  * Sık cümleler önceden üretilir (sunucu açılışından ~40 sn sonra), tekrar
+    duyunca anında çalar. Ses tarzı: Jarvis (erkek) / Friday (kadın).
+
+
+13) KENDİLİĞİNDEN OLANLAR
+-------------------------------------------------------------------------------
+  * Uyarılar (bildirim + 08:00-23:00 arası sesli): disk veya bellek >= %95,
+    robot hatası, sabah (07-10) yağış ihtimali >= %60 (şehir kayıtlıysa),
+    takvimde 15 dk içinde başlayan etkinlik. Aynı uyarı 3-12 saat tekrarlanmaz.
+  * Sunucu izleme: hub 10 dakika ulaşılamazsa bildirim, dönünce haber.
+  * Öğrenilmiş komutlar (en çok 300) ve günlük yedek (listeler, notlar,
+    öğrenilmiş komutlar, ayarlar, anahtar dosyaları; son 7 gün).
+
+
+14) AYARLAR EKRANI
+-------------------------------------------------------------------------------
+  Yapay zekâ aç/kapat · Jarvis üslubu · Jarvis sesi · ses tarzı/kaynağı ·
+  çevrimdışı ses paketi · telefonun sesi · sesle uyandır · uyandırma cümlesi ·
+  Sohbet modu · Konuşmayı kesme · Eve gelince otomatik · Aramadan önce onay sor ·
+  Telefon kontrolü / Rahatsız etme / Takvim / Arama ve mesaj izinleri ·
+  Liste ve notlar · Tanı (son 40 komut, süre, yol, sistem durumu) ·
+  Misafir PIN · PIN değiştir · uygulama güncellemesi · çıkış.
+
+
+15) GÜVENLİK VE GİZLİLİK
+-------------------------------------------------------------------------------
+  * Her şey PIN ister; 5 yanlış denemede 60 sn kilit. Ajan IP + gizli anahtar ister.
+  * Misafir PIN'i: yalnızca saat, hava, medya, ses, parlaklık, mod gibi
+    zararsız sesli komutlar; ayarlar, bilgisayar gücü, uygulama, telefon,
+    liste, rutin, arama yok.
+  * Komut sayısı sınırı: dakikada 90.
+  * Acil numaralar sesle aranmaz. Tehlikeli uygulamalar (komut istemi vb.) açılmaz.
+  * Anahtarlar projede değil, bilgisayarda %USERPROFILE%\.evim\ (OneDrive'a
+    gitmez); imza dosyası yedeği <yedek klasörü>\controller-imza\.
+  * Gizlilik: serbest cümleler NVIDIA'ya (yedek olarak Gemini'ye) gider; ses
+    EVREN'de (Türkiye) üretilir; rehber, takvim, arama geçmişi telefondan çıkmaz.
+  * Kalan riskler: onaylar kaldırıldığı için TV/başkasının sesi ya da yanlış
+    anlama bilgisayarı kapatabilir veya birini arayabilir (5 sn iptal penceresi
+    ve acil numara engeli var). Hub trafiği ev ağında şifresizdir (HTTP).
+
+
+16) BİLİNEN SINIRLAR
+-------------------------------------------------------------------------------
+  * Bildirim okuma, telefonda müzik başlatma, WhatsApp, widget: yapılmadı.
+  * EVREN konuşma tanıması denendi, güvenilir bulunmadı; Google tanıması
+    kullanılıyor (sustuktan sonra 0,65 sn bekler).
+  * Zamanlayıcı/alarm yeniden başlatmaya dayanıklı; ama pil kısıtlaması
+    açıksa Android uygulamayı öldürebilir (kurulumda kısıtlamayı kaldır).
+  * EVREN ücretsiz dönemi 1 Aralık 2026'da biter (Edge/Piper yedekte kalır).
+  * NVIDIA ücretsiz kotasının uzun vadeli davranışı bilinmiyor.
+  * Donanım gerektirenler (TV, oda ışığı, sıcaklık sensörü, kamera yorumu)
+    cihaz alınınca eklenebilir.
+
+
+17) DOSYALAR
+-------------------------------------------------------------------------------
+  Proje:        <proje klasörü>\
+                server.js, agent\agent.js, public\index.html, tests\, docs\
+  Rehber:       docs\KURULUM.md (kurulum, izinler, pil, sorun giderme)
+  APK:          %USERPROFILE%\evim-phone-update\controller.apk
+  APK kaynağı:  %USERPROFILE%\evim-android\
+  Anahtarlar:   %USERPROFILE%\.evim\
+  Testler:      proje klasöründe `npm test`
+===============================================================================

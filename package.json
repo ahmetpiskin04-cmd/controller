@@ -1,0 +1,11 @@
+{
+  "name": "controller-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Controller: sesli ev asistanı (telefondaki hub + Windows PC ajanı + Android uygulaması)",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/security.test.js tests/voice.test.js tests/alerts.test.js tests/extras.test.js tests/offline.test.js tests/hud.test.js tests/local.test.js tests/robot.test.js tests/zeka.test.js",
+    "start": "node server.js"
+  }
+}
+

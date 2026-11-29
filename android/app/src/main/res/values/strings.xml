@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_voice">Sesli komut</string>
+    <string name="shortcut_voice_long">Sesli komut ver</string>
+    <string name="shortcut_server">Sunucu adresi</string>
+    <string name="shortcut_server_long">Sunucu adreslerini değiştir</string>
+</resources>

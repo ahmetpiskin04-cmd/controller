@@ -1,0 +1,1144 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F6FC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#070B14" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<title>Controller</title>
+<style>
+  /* Tasarım sistemi: "Halka" simgesiyle uyumlu. Koyu lacivert zemin + turkuaz→mavi vurgu, camsı kartlar. Sistem açık/koyu moduna uyar. */
+  :root {
+    --bg:#F2F6FC; --glow1:rgba(14,165,233,.16); --glow2:rgba(99,102,241,.12);
+    --surface:#FFFFFF; --surface-2:#EAF0F8; --border:rgba(15,23,42,.09); --border-2:rgba(15,23,42,.16);
+    --text:#0B1426; --muted:#566781; --track:#D3DCEA;
+    --accent:#0369A1; --accent-2:#1D4ED8; --on-accent:#FFFFFF; --accent-soft:rgba(3,105,161,.10); --glow:rgba(3,105,161,.28);
+    --grad:linear-gradient(135deg,#0369A1,#1D4ED8);
+    --danger:#BE123C; --danger-soft:rgba(190,18,60,.09);
+    --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+    --blur:rgba(242,246,252,.78);
+    --radius:20px; --gap:12px;
+    --font:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#070B14; --glow1:rgba(34,211,238,.13); --glow2:rgba(59,130,246,.16);
+      --surface:#101828; --surface-2:#18233A; --border:rgba(148,175,214,.14); --border-2:rgba(148,175,214,.26);
+      --text:#EAF2FF; --muted:#93A5C1; --track:#26344E;
+      --accent:#38BDF8; --accent-2:#3B82F6; --on-accent:#04121F; --accent-soft:rgba(56,189,248,.14); --glow:rgba(34,211,238,.34);
+      --grad:linear-gradient(135deg,#22D3EE,#3B82F6);
+      --danger:#FB7185; --danger-soft:rgba(251,113,133,.14);
+      --shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35);
+      --blur:rgba(7,11,20,.78);
+    }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--bg); }
+  body {
+    margin:0; color:var(--text); font:400 16px/1.5 var(--font); -webkit-font-smoothing:antialiased;
+    padding:0 max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    max-width:880px; margin-inline:auto;
+  }
+  /* Zemindeki yumuşak ışıma (içerikle kaymaz) */
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(60% 38% at 12% -6%,var(--glow1),transparent 70%),radial-gradient(52% 34% at 100% 0%,var(--glow2),transparent 70%); }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  .ic { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  .ic.sm { width:20px; height:20px; }
+
+  /* Üst bar */
+  header { display:flex; justify-content:space-between; align-items:center; padding:max(18px,env(safe-area-inset-top)) 0 10px; }
+  h1 { font-size:22px; line-height:1.2; font-weight:700; letter-spacing:-.01em; margin:0; display:flex; align-items:center; gap:12px; }
+  h1 .logo { width:38px; height:38px; border-radius:11px; box-shadow:0 4px 14px var(--glow); flex:none; }
+  .hr { display:flex; align-items:center; gap:8px; }
+  #status { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:500; color:var(--muted); background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:6px 12px 6px 10px; box-shadow:var(--shadow); }
+  #status::before { content:""; width:8px; height:8px; border-radius:50%; background:#22C55E; box-shadow:0 0 0 3px rgba(34,197,94,.18),0 0 10px rgba(34,197,94,.6); }
+  #status.err { color:var(--danger); }
+  #status.err::before { background:var(--danger); box-shadow:0 0 0 3px var(--danger-soft); }
+
+  /* Sekmeler */
+  .tabs { position:sticky; top:0; z-index:5; display:flex; gap:8px; overflow-x:auto; padding:8px 0 12px; margin-bottom:6px;
+          background:linear-gradient(var(--blur) 70%,transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+          scrollbar-width:none; scroll-snap-type:x proximity; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tabs button { flex:none; scroll-snap-align:start; min-height:44px; padding:0 16px 0 13px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--muted);
+                 font-weight:500; font-size:14.5px; display:inline-flex; align-items:center; gap:8px; transition:background-color .18s,color .18s,transform .12s,box-shadow .18s; }
+  .tabs button .ic { width:18px; height:18px; }
+  .tabs button:active { transform:scale(.96); }
+  .tabs button[aria-current=true] { background:var(--grad); border-color:transparent; color:var(--on-accent); font-weight:600; box-shadow:0 6px 18px var(--glow); }
+
+  /* Kartlar */
+  #grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:var(--gap); }
+
+  .monrow { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; display:flex; flex-direction:column; gap:14px; }
+  .mhead { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .mtitle { font-weight:700; font-size:17px; line-height:1.3; letter-spacing:-.005em; }
+  .msub { font-size:12.5px; color:var(--muted); }
+  .mstate { flex:none; font-size:12.5px; font-weight:600; padding:4px 12px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+  .monrow.is-off .mstate { background:var(--surface-2); color:var(--muted); }
+  .monrow.is-off input[type=range] { opacity:.45; pointer-events:none; }
+  .mpow { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap); }
+  .btn.small { min-height:52px; flex-direction:row; gap:8px; padding:8px 12px; font-size:15px; }
+  .hint { font-size:12.5px; color:var(--muted); line-height:1.5; }
+  .label { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; color:var(--muted); }
+  .label b { color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:44px; margin:-10px 0; background:transparent; cursor:pointer; --p:50%; }
+  input[type=range]::-webkit-slider-runnable-track { height:10px; border-radius:6px; background:linear-gradient(to right,var(--accent) var(--p),var(--track) var(--p)); }
+  input[type=range]::-moz-range-track { height:10px; border-radius:6px; background:linear-gradient(to right,var(--accent) var(--p),var(--track) var(--p)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-9px; border-radius:50%; background:#fff; border:3px solid var(--accent); box-shadow:0 2px 8px rgba(0,0,0,.3),0 0 0 4px var(--accent-soft); }
+  input[type=range]::-moz-range-thumb { width:22px; height:22px; border-radius:50%; background:#fff; border:3px solid var(--accent); box-shadow:0 2px 8px rgba(0,0,0,.3); }
+  input[type=range]:disabled { cursor:default; }
+
+  /* Bilgisayar sekmesi */
+  #pc { grid-column:1/-1; display:flex; flex-direction:column; gap:var(--gap); }
+  #pc h2 { font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:16px 2px 0; }
+  .pcgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:var(--gap); }
+  .btn { min-height:88px; background:var(--surface); border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow); padding:12px 8px; font-size:14px; font-weight:500;
+         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; text-align:center; transition:background-color .15s,border-color .15s,transform .12s; }
+  .btn .ic { color:var(--accent); }
+  .btn:active { background:var(--accent-soft); border-color:var(--accent); transform:scale(.97); }
+  .btn:disabled { opacity:.42; cursor:default; box-shadow:none; }
+  .btn:disabled:active { background:var(--surface); border-color:var(--border); transform:none; }
+  .pcstatus { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; }
+  .pcstatus .state { display:flex; align-items:center; gap:12px; font-weight:600; }
+  .pcstatus .state::before { content:""; flex:none; width:10px; height:10px; border-radius:50%; background:var(--muted); opacity:.7; }
+  .pcstatus.up .state::before { background:#22C55E; opacity:1; box-shadow:0 0 0 4px rgba(34,197,94,.18),0 0 12px rgba(34,197,94,.55); }
+  .pcstatus small { display:block; font-weight:400; color:var(--muted); font-size:13px; margin-top:2px; }
+  .btn.danger { color:var(--danger); }
+  .btn.danger .ic { color:var(--danger); }
+  .btn.danger:active { background:var(--danger-soft); border-color:var(--danger); }
+  #pc form { display:flex; flex-direction:column; gap:8px; }
+  #pc form .row, #login .row { display:flex; gap:8px; }
+  label { font-size:14px; color:var(--muted); }
+  .field { flex:1; min-width:0; min-height:48px; background:var(--surface-2); border:1px solid var(--border); border-radius:14px; padding:0 14px; font-size:16px; transition:border-color .15s,box-shadow .15s; }
+  .field:focus { outline:0; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .primary { min-height:48px; background:var(--grad); color:var(--on-accent); border:0; border-radius:14px; padding:0 22px; font-weight:600; box-shadow:0 6px 16px var(--glow); transition:transform .12s,filter .12s; }
+  .primary:active { transform:scale(.97); filter:brightness(.92); }
+  .primary:disabled { opacity:.45; box-shadow:none; }
+
+  /* PIN ekranı */
+  #login { position:fixed; inset:0; z-index:20; background:var(--bg); display:none; align-items:center; justify-content:center; padding:24px; }
+  #login::before { content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(60% 40% at 50% 0%,var(--glow1),transparent 70%),radial-gradient(50% 36% at 100% 100%,var(--glow2),transparent 70%); }
+  #login.show { display:flex; }
+  #login form { position:relative; width:100%; max-width:360px; background:var(--surface); border:1px solid var(--border); border-radius:28px; box-shadow:var(--shadow); padding:30px 24px 26px; display:flex; flex-direction:column; gap:14px; }
+  #login .lock { width:60px; height:60px; border-radius:18px; background:var(--grad); color:var(--on-accent); display:grid; place-items:center; box-shadow:0 8px 22px var(--glow); }
+  #login h2 { margin:0; font-size:24px; letter-spacing:-.01em; }
+  #login p { margin:0; font-size:14px; color:var(--muted); }
+  #login .err { min-height:1.4em; font-size:14px; color:var(--danger); }
+  #pin { letter-spacing:.3em; text-align:center; }
+  a.linkbtn { display:inline-flex; align-items:center; justify-content:center; }
+  .linkbtn { min-height:44px; background:none; border:0; color:var(--muted); font-size:14px; text-decoration:underline; }
+
+  /* Onay penceresi ve bildirim */
+  dialog { border:1px solid var(--border); border-radius:26px; background:var(--surface); color:var(--text); padding:24px; max-width:340px; width:calc(100% - 32px); box-shadow:0 24px 60px rgba(0,0,0,.4); }
+  dialog::backdrop { background:rgba(3,7,18,.62); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  dialog p { margin:0 0 20px; font-size:17px; font-weight:500; line-height:1.45; }
+  dialog .row { display:flex; gap:10px; justify-content:flex-end; }
+  dialog .ghost { min-height:48px; padding:0 20px; border-radius:14px; background:var(--surface-2); border:1px solid var(--border); font-weight:500; }
+  #toast { position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom)); transform:translate(-50%,16px); opacity:0; pointer-events:none; z-index:30; max-width:calc(100% - 32px);
+           background:var(--text); color:var(--bg); padding:12px 20px; border-radius:999px; font-weight:500; font-size:14px; box-shadow:0 10px 30px rgba(0,0,0,.35); transition:opacity .2s,transform .2s; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  #toast.err { background:var(--danger); color:#fff; }
+
+  /* Sesli komut: mikrofon düğmesi ve dinleme paneli */
+  #mic { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:calc(22px + env(safe-area-inset-bottom)); z-index:8; width:64px; height:64px; border-radius:50%;
+         border:0; background:var(--grad); color:var(--on-accent); display:grid; place-items:center; padding:0; box-shadow:0 10px 28px var(--glow),0 0 0 6px var(--accent-soft); transition:transform .12s; }
+  #mic[hidden] { display:none; }
+  #mic:active { transform:scale(.92); }
+  #mic .ic { width:28px; height:28px; stroke-width:2; }
+  #voice { position:fixed; left:0; right:0; bottom:0; z-index:25; padding:0 max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
+  #voice[hidden] { display:none; }
+  #voice .vbox { position:relative; max-width:560px; margin:0 auto; background:var(--surface); border:1px solid var(--border-2); border-radius:28px; padding:26px 20px 20px; box-shadow:0 -10px 50px rgba(0,0,0,.4); display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+  #voice .vbox::before { content:""; position:absolute; left:50%; top:9px; width:38px; height:4px; margin-left:-19px; border-radius:2px; background:var(--border-2); }
+  #voice .vbox::after { content:""; position:absolute; left:-20%; right:-20%; top:-70px; height:120px; pointer-events:none; background:radial-gradient(closest-side,var(--glow1),transparent); }
+  #vstate { position:relative; font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:flex; align-items:center; gap:10px; }
+  #vstate.live { color:var(--accent); }
+  #vstate.live::before { content:""; width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px var(--glow); animation:vpulse 1.1s ease-in-out infinite; }
+  #vstate.err { color:var(--danger); }
+  @keyframes vpulse { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(1.7); opacity:.4; } }
+  #vtext { position:relative; font-size:21px; font-weight:600; line-height:1.3; letter-spacing:-.005em; min-height:1.3em; overflow-wrap:anywhere; }
+  #vreply { position:relative; font-size:16px; color:var(--muted); min-height:1.5em; }
+  #voice .row { display:flex; gap:10px; justify-content:flex-end; margin-top:8px; }
+  #voice .ghost { min-height:48px; padding:0 20px; border-radius:14px; background:var(--surface-2); border:1px solid var(--border); font-weight:500; }
+  .vhelp { margin:0; padding-left:18px; font-size:13px; color:var(--muted); line-height:1.7; }
+
+  /* Ayarlar listesi: satır başına bir ayar, açık/kapalı anahtarlarla */
+  .monrow.list { gap:0; padding:4px 16px; }
+  .srow { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:13px 0; border-top:1px solid var(--border); }
+  .srow:first-child { border-top:0; }
+  .srow.col { flex-direction:column; align-items:stretch; gap:8px; }
+  .srow .t { font-weight:600; }
+  .srow small { display:block; color:var(--muted); font-size:13px; line-height:1.4; margin-top:2px; }
+  .switch { flex:none; position:relative; width:52px; height:32px; border-radius:999px; border:0; background:var(--track); padding:0; transition:background-color .2s,box-shadow .2s; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.35); transition:transform .2s cubic-bezier(.3,.9,.4,1.2); }
+  .switch[aria-checked=true] { background:var(--grad); box-shadow:0 0 14px var(--glow); }
+  .switch[aria-checked=true]::after { transform:translateX(20px); }
+  .switch:disabled { opacity:.45; }
+  .primary.sm { min-height:40px; padding:0 16px; flex:none; }
+  select.field { appearance:auto; }
+  h3.sub { font-size:14px; font-weight:600; margin:10px 2px 0; }
+
+  /* Açılır bölümler (nadir kullanılan şeyler) */
+  .fold { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .fold summary { list-style:none; cursor:pointer; min-height:56px; padding:0 18px; display:flex; align-items:center; justify-content:space-between; font-weight:600; }
+  .fold summary::-webkit-details-marker { display:none; }
+  .fold summary::after { content:""; width:8px; height:8px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); transition:transform .2s; margin-right:4px; }
+  .fold[open] summary::after { transform:rotate(-135deg); }
+  .foldbody { padding:0 16px 16px; display:flex; flex-direction:column; gap:12px; }
+  .foldbody label { margin-bottom:-4px; }
+  .pair { display:flex; gap:8px; flex:none; }
+  .foldbody .monrow { box-shadow:none; background:var(--surface-2); }
+  .pcgrid.two { grid-template-columns:repeat(2,1fr); }
+  .btn.wide { grid-column:1/-1; min-height:56px; }
+
+  @media (hover:hover) {
+    .btn:hover { border-color:var(--border-2); }
+    .tabs button:not([aria-current=true]):hover { color:var(--text); border-color:var(--border-2); }
+    .primary:hover { filter:brightness(1.06); }
+  }
+  @media (min-width:700px) { body { padding-inline:24px; } #grid { grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); } }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><defs><radialGradient id="lgb" cx="50%" cy="40%" r="78%"><stop offset="0" stop-color="#1B3F6B"/><stop offset="1" stop-color="#060B16"/></radialGradient><linearGradient id="lgr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67E8F9"/><stop offset="1" stop-color="#3B82F6"/></linearGradient><linearGradient id="lgu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#7DD3FC"/></linearGradient></defs><rect width="512" height="512" fill="url(#lgb)"/><circle cx="256" cy="256" r="140" fill="none" stroke="url(#lgr)" stroke-width="16" stroke-linecap="round" stroke-dasharray="236 57" transform="rotate(-100 256 256)"/><g fill="url(#lgu)"><rect x="187" y="228" width="18" height="56" rx="9"/><rect x="217" y="204" width="18" height="104" rx="9"/><rect x="247" y="182" width="18" height="148" rx="9"/><rect x="277" y="204" width="18" height="104" rx="9"/><rect x="307" y="228" width="18" height="56" rx="9"/></g></svg>Controller</h1>
+  <div class="hr">
+    <span id="status" role="status">bağlanıyor…</span>
+  </div>
+</header>
+<nav class="tabs" id="tabs" aria-label="Odalar"></nav>
+<main id="grid"></main>
+
+<div id="login" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <form id="loginForm">
+    <div class="lock"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+    <h2 id="loginTitle">Giriş</h2>
+    <p>PIN, sunucuyu başlattığınız bilgisayarın terminalinde ve config.json dosyasında yazar.</p>
+    <label for="pin">PIN</label>
+    <div class="row">
+      <input id="pin" class="field" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <button class="primary" type="submit">Giriş</button>
+    </div>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button type="button" id="srv" class="linkbtn" hidden>Sunucu adresini değiştir</button>
+  </form>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgMsg">
+  <form method="dialog">
+    <p id="dlgMsg"></p>
+    <div class="row">
+      <button class="ghost" value="cancel">Vazgeç</button>
+      <button class="primary" value="ok">Onayla</button>
+    </div>
+  </form>
+</dialog>
+<button id="mic" aria-label="Sesli komut" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="6" height="12" x="9" y="2" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" x2="12" y1="18" y2="22"/></svg></button>
+<div id="voice" role="dialog" aria-label="Sesli komut" aria-live="polite" hidden>
+  <div class="vbox">
+    <div id="vstate"></div>
+    <div id="vtext"></div>
+    <div id="vreply"></div>
+    <div class="row"><button class="ghost" id="vclose">Kapat</button><button class="primary" id="vagain">Tekrar dinle</button></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const PATHS = {
+  'vol-down':'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>',
+  'vol-up':'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  'vol-mute':'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
+  prev:'<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/>',
+  next:'<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',
+  play:'<polygon points="6 3 20 12 6 21 6 3"/>',
+  lock:'<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  power:'<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  restart:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  monitor:'<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  'monitor-off':'<path d="M17 17H4a2 2 0 0 1-2-2V5c0-1.5 1-2 1-2"/><path d="M22 15V5a2 2 0 0 0-2-2H9"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m2 2 20 20"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  bot:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/>',
+  camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  house:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  sliders:'<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+};
+const ic = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
+
+let room = 'Bilgisayar', busyUntil = 0, pcState = { online:false, canWake:false }, monitors = [], monitorsDown = false;
+let fails = 0;   // üst üste başarısız yoklama sayısı
+const isPcRoom = () => room === 'Bilgisayar' || room === 'Monitör';   // ev odaları dışındaki iki kategori
+const $ = id => document.getElementById(id);
+
+const store = {
+  get: () => { try { return localStorage.getItem('tok') || ''; } catch { return ''; } },
+  set: v => {
+    try { localStorage.setItem('tok', v); } catch {}
+    try { if (window.EvimApp && EvimApp.setToken) EvimApp.setToken(v); } catch {}   // arka plandaki "Hey Controller" servisi de kullansın
+  },
+};
+
+function setStatus(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+
+let toastTimer;
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 2200);
+}
+
+function confirmDlg(msg) {
+  $('dlgMsg').textContent = msg; $('dlgMsg').style.whiteSpace = 'pre-line'; $('dlg').returnValue = '';
+  return new Promise(res => { $('dlg').addEventListener('close', () => res($('dlg').returnValue === 'ok'), { once:true }); $('dlg').showModal(); });
+}
+
+function showLogin() { $('login').classList.add('show'); setTimeout(() => $('pin').focus(), 50); }
+
+async function api(path, opts = {}) {
+  // Ağ kopunca (ör. Tailscale kapandı) istek sonsuza dek asılı kalmasın: süre dolunca iptal et.
+  const ms = opts.timeout || 8000; delete opts.timeout;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    opts.headers = { ...opts.headers, Authorization: 'Bearer ' + store.get() };
+    const r = await fetch(path, { ...opts, signal: ctl.signal });
+    if (r.status === 401) { showLogin(); throw new Error('401'); }
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const r = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ pin: $('pin').value }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) { store.set(j.token); $('pin').value = ''; $('loginErr').textContent = ''; $('login').classList.remove('show'); load(); }
+  else { $('loginErr').textContent = j.error || 'Hata oluştu'; $('pin').select(); }
+});
+
+// Sunucudan/ajandan gelen adlar HTML'e basılmadan önce temizlenir.
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+async function load() {
+  if ($('login').classList.contains('show')) return;
+  try {
+    setStatus('bağlı'); fails = 0;
+    const s = await api('/api/pc');
+    if (s.online !== pcState.online || s.canWake !== pcState.canWake) { pcState = s; if (isPcRoom()) render(); if (s.online) { loadMonitors(); loadVolume(); } }
+  } catch (e) {
+    if (e.message !== '401') {
+      setStatus('bağlantı yok', true);
+      // Android uygulamasında bağlantı bir süre kopuk kalırsa uygulama diğer adresi (ev Wi-Fi'si / Tailscale) dener.
+      if (++fails === 3 && window.EvimApp && EvimApp.failover) EvimApp.failover();
+    }
+  }
+}
+
+async function loadMonitors() {
+  if (!pcState.online) { monitors = []; return; }
+  try {
+    const r = await api('/api/pc/brightness');
+    const next = (r.monitors || []).map(m => ({ ...m, name: esc(m.name) }));
+    const down = !!r.unavailable;   // ajan çalışıyor ama bilgisayardaki monitör uygulaması açılamadı
+    if (down !== monitorsDown || JSON.stringify(next) !== JSON.stringify(monitors)) { monitorsDown = down; monitors = next; if (room === 'Monitör' && Date.now() > busyUntil) render(); }
+  } catch {}
+}
+
+// Windows ana ses seviyesi (kaydırıcı). Sürüklerken en fazla ~8 kez/sn gönderilir, bırakınca son değer kesin gönderilir.
+let vol = { level: null, muted: false, unavailable: false }, volTimer = 0, volSent = -1;
+async function loadVolume() {
+  if (!pcState.online) return;
+  try {
+    const r = await api('/api/pc/volume');
+    const next = r.unavailable ? { level: null, muted: false, unavailable: true } : { level: r.level, muted: !!r.muted, unavailable: false };
+    if (JSON.stringify(next) !== JSON.stringify(vol)) { vol = next; if (room === 'Bilgisayar' && Date.now() > busyUntil) render(); }
+  } catch {}
+}
+function sendVolume(v, now) {
+  vol.level = v; vol.muted = false;
+  const go = async () => {
+    volTimer = 0;
+    if (volSent === vol.level) return;
+    volSent = vol.level;
+    try { await api('/api/pc/volume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: vol.level }) }); }
+    catch (e) { if (e.message !== '401') toast('Ses ayarlanamadı', true); }
+  };
+  if (now) { clearTimeout(volTimer); go(); }
+  else if (!volTimer) volTimer = setTimeout(go, 120);
+}
+function volumeCard(off) {
+  if (vol.unavailable) return `<div class="hint">Ses seviyesi okunamadı: bilgisayardaki uygulama yanıt vermiyor.</div>`;
+  const lv = vol.level == null ? 0 : vol.level;
+  return `<div class="monrow">
+    <div class="label"><span>Windows sesi${vol.muted ? ' (sessiz)' : ''}</span><b id="volVal">${vol.level == null ? '—' : lv + '%'}</b></div>
+    <input type="range" min="0" max="100" value="${lv}" data-vol aria-label="Windows ses seviyesi" ${off} style="--p:${lv}%">
+    <button class="btn small" data-pc="mute" ${off}>${ic('vol-mute')}${vol.muted ? 'Sesi aç' : 'Sessize al'}</button>
+  </div>`;
+}
+
+// Açılır bölümler: yeniden çizimde açık/kapalı durumu korunur (render() her veri tazelenişinde sayfayı baştan kurar).
+const openFolds = new Set();
+const fold = (id, title, inner) => `<details class="fold" data-fold="${id}" ${openFolds.has(id) ? 'open' : ''}><summary>${title}</summary><div class="foldbody">${inner}</div></details>`;
+const chatOn = () => { try { return window.EvimApp && EvimApp.getChat ? EvimApp.getChat() : localStorage.getItem('chat') !== '0'; } catch { return true; } };
+let vTurns = 0, vChatLoop = false;
+const swt = (opt, on, label) => `<button class="switch" role="switch" aria-checked="${on}" aria-label="${label}" data-vopt="${opt}"></button>`;
+const srow = (title, sub, ctl) => `<div class="srow"><div><div class="t">${title}</div>${sub ? `<small>${sub}</small>` : ''}</div>${ctl || ''}</div>`;
+let powerUntil = 0;   // kapat / yeniden başlat basıldıktan sonra kısa süre "İptal et" görünsün
+
+// Bilgisayar: yalnızca günlük işler. Ayarlar ve nadir işler "Ayarlar" sekmesinde.
+function pcPanel() {
+  const up = pcState.online, off = up ? '' : 'disabled';
+  const btn = (a, icon, label, ask, danger) => `<button class="btn ${danger ? 'danger' : ''}" data-pc="${a}" ${ask ? `data-ask="${ask}"` : ''} ${off}>${ic(icon)}${label}</button>`;
+  return `<section id="pc" aria-label="Bilgisayar kontrolü">
+    <div class="pcstatus ${up ? 'up' : ''}">
+      <div class="state" role="status"><div>${up ? 'Bilgisayar açık' : 'Bilgisayar kapalı'}${up ? '' : '<small>Açıldıktan sonra bağlanması bir dakika sürebilir</small>'}</div></div>
+      ${up ? '' : `<button class="primary" data-pc="wake" ${pcState.canWake ? '' : 'disabled'}>Bilgisayarı aç</button>`}
+    </div>
+    <h2>Ses</h2>
+    ${volumeCard(off)}
+    <h2>Medya</h2>
+    <div class="pcgrid">${btn('prev', 'prev', 'Önceki')}${btn('playpause', 'play', 'Oynat / Durdur')}${btn('next', 'next', 'Sonraki')}</div>
+    <h2>Güç</h2>
+    <div class="pcgrid two">
+      ${btn('lock', 'lock', 'Kilitle')}${btn('sleep', 'moon', 'Uyut', 'Bilgisayar uyutulsun mu?')}
+      ${btn('shutdown', 'power', 'Kapat', 'Bilgisayar 5 saniye içinde kapatılsın mı?', true)}${btn('restart', 'restart', 'Yeniden başlat', 'Bilgisayar 5 saniye içinde yeniden başlatılsın mı?', true)}
+      ${Date.now() < powerUntil ? `<button class="btn wide" data-pc="cancel" ${off}>${ic('x')}Kapatmayı iptal et</button>` : ''}
+    </div>
+    ${fold('site', 'Site aç', `<form id="openForm"><div class="row">
+      <input id="openUrl" class="field" type="url" inputmode="url" placeholder="https://youtube.com" aria-label="Adres" required ${off}>
+      <button class="primary" type="submit" ${off}>Aç</button></div></form>`)}
+  </section>`;
+}
+
+// Ayarlar: sesli komut, güncelleme, sunucu adresi, PIN, çıkış.
+// Yapay zekâ yedeği (Gemini): durum ve açma/kapama sunucuda tutulur.
+let ai = null;
+async function loadAi() {
+  try { const r = await api('/api/ai'); if (JSON.stringify(r) !== JSON.stringify(ai)) { ai = r; if (room === 'Ayarlar' && Date.now() > busyUntil) render(); } } catch {}
+}
+async function toggleAi() {
+  if (!ai || !ai.available) return;
+  try { ai = await api('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !ai.on }) }); }
+  catch (e) { if (e.message !== '401') toast('Değiştirilemedi', true); }
+  render();
+}
+
+// Jarvis üslubu ("efendim") ve sesi (Gemini · Algenib): durum ve açma/kapama sunucuda tutulur.
+let jv = null;
+// Alarm ve zamanlayıcılar (telefonda saklanır): listele, tek tek sil.
+function remHtml() {
+  let items = [];
+  try { if (window.EvimApp && EvimApp.getReminders) items = JSON.parse(EvimApp.getReminders()); } catch {}
+  if (!items.length) return '<p class="hint">Kayıtlı alarm ya da zamanlayıcı yok.</p>';
+  return `<div class="monrow list">${items.map(x => `<div class="srow"><div class="t">${esc(x.text)}</div><button class="btn small" data-rem="${esc(x.id)}" aria-label="Sil">✕</button></div>`).join('')}</div>`;
+}
+// Alışveriş listesi ve notlar (sesle de eklenir): görüntüle, ekle, sil.
+let lst = null;
+async function lstOp(body) {
+  try {
+    lst = await api('/api/lists', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (room === 'Ayarlar' && Date.now() > busyUntil) render();
+  } catch {}
+}
+const loadLists = () => lstOp({ op: 'get' });
+function listsHtml() {
+  if (!lst) return '<p class="hint">Yükleniyor…</p>';
+  const rows = (name, key, items) => `<h3 class="sub">${name}</h3>` + (items.length
+    ? `<div class="monrow list">${items.map((x, i) => `<div class="srow"><div class="t">${esc(typeof x === 'string' ? x : x.x)}</div><button class="btn small" data-lst="remove:${key}:${i}" aria-label="Sil">✕</button></div>`).join('')}</div>`
+    : '<p class="hint">Boş.</p>');
+  return rows('Alışveriş listesi', 'shop', lst.shop || []) + rows('Notlar', 'note', lst.note || []) + `<form id="lstForm" class="row">
+    <input id="lstText" class="field" placeholder="Ekle (ör. süt, ekmek)" maxlength="200" required>
+    <select id="lstKind" class="field"><option value="shop">Alışveriş</option><option value="note">Not</option></select>
+    <button class="primary" type="submit">Ekle</button></form>
+`;
+}
+// Tanı: son komutlar, süreleri ve sistem durumu.
+let dg = null;
+async function loadDiag() {
+  try { dg = await api('/api/diag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); if (room === 'Ayarlar' && Date.now() > busyUntil) render(); } catch {}
+}
+function diagHtml() {
+  if (!dg) return '<button class="btn small" data-diag="1">Yükle</button>';
+  const h = dg.health || {}, k = h.keys || {};
+  const dot = ok => ok ? '●' : '○';
+  const hh = `<p class="hint">Çalışma süresi ${Math.floor(h.uptimeS / 3600)} sa ${Math.floor(h.uptimeS % 3600 / 60)} dk · Bilgisayar ${dot(h.pcOnline)} · Yapay zekâ ${dot(h.ai)} · NVIDIA ${dot(k.nvidia)} · EVREN ${dot(k.evren)} · Gemini ${dot(k.gemini)} · öğrenilmiş komut ${h.learned} · zamanlanmış rutin ${h.schedules}${h.guestPin ? ' · misafir PIN var' : ''}</p>`;
+  const rows = (dg.entries || []).map(e => `<div class="srow"><div><div class="t">${esc(e.text)}</div><small>${esc(e.reply)}</small></div><small>${new Date(e.t).toLocaleTimeString('tr-TR')} · ${e.ms} ms · ${esc(e.via || 'kural')}${e.ok ? '' : ' · ✗'}</small></div>`).join('');
+  let bat = '';
+  try { if (window.EvimApp && EvimApp.getStats) { const q = JSON.parse(EvimApp.getStats()); bat = `<p class="hint">Dinleyici (${q.sinceMin} dk): ${q.listenMin} dk dinledi, tanıyıcı ${q.decodeSec} sn çalıştı (%${q.decodePct}), ${q.wakes} uyandırma, ${q.polls} yoklama. Tanıyıcı yüzdesi yüksekse (>%10) ortam gürültüsü pili yiyor.${q.silenced || q.pauseReleased || q.errors ? ` Duymama tanısı: mikrofon susturuldu ${q.silenced || 0}, takılı duraklama bırakıldı ${q.pauseReleased || 0}, hata ${q.errors || 0}${q.lastErr ? ' (son: ' + esc(q.lastErr) + ')' : ''}.` : ''}</p>`; } } catch {}
+  let wl = '';
+  try {
+    if (window.EvimApp && EvimApp.getWakeLog) {
+      const K = { wake: 'uyandı', manual: 'elle uyandırıldı', command: 'komut', false: 'YANLIŞ UYANMA', raise: 'eşik yükseldi' };
+      const q = JSON.parse(EvimApp.getStats()), lg = JSON.parse(EvimApp.getWakeLog()).reverse();
+      wl = `<p class="hint">Yanlış uyanma: ${q.falseWakes || 0} · uyandırma güven eşiği: ${q.wakeMin} (yanlış uyanma görülürse kendiliğinden yükselir). Aşağıda dinlemenin son olayları var.</p><div class="monrow list">${lg.map(e => `<div class="srow"><div><div class="t">${esc(K[e.k] || e.k)}</div><small>${esc(e.x || '')}</small></div><small>${new Date(e.t).toLocaleTimeString('tr-TR')}${e.c > 0 ? ' · güven ' + e.c : ''}</small></div>`).join('') || '<p class="hint">Henüz olay yok.</p>'}</div>`;
+    }
+  } catch {}
+  return hh + bat + wl + `<button class="btn small" data-diag="1">Yenile</button><div class="monrow list">${rows || '<p class="hint">Henüz komut yok.</p>'}</div>`;
+}
+async function loadJarvis() {
+  try {
+    const r = await api('/api/jarvis');
+    if (JSON.stringify(r) !== JSON.stringify(jv)) {
+      jv = r;
+      try { if (window.EvimApp && EvimApp.setVoiceStyle && r.style) EvimApp.setVoiceStyle(r.style); } catch {}   // telefonun sesi de aynı tarzda olsun
+      if (room === 'Ayarlar' && Date.now() > busyUntil) render();
+    }
+  } catch {}
+}
+// Çevrimdışı ses paketi (Piper): durum ve başlatma.
+let warmSt = null;
+async function loadWarm() {
+  try { const r = await api('/api/tts/warm'); if (JSON.stringify(r) !== JSON.stringify(warmSt)) { warmSt = r; if (room === 'Ayarlar' && Date.now() > busyUntil) render(); } } catch {}
+}
+async function startWarm() {
+  try { warmSt = await api('/api/tts/warm', { method: 'POST', timeout: 15000 }); if (warmSt.error && !warmSt.running) toast(warmSt.error, true); }
+  catch (e) { if (e.message !== '401') toast('Başlatılamadı', true); }
+  render();
+}
+async function toggleJarvis(which) {
+  if (!jv) return;
+  const body = which === 'persona' ? { persona: !jv.persona } : { voice: !jv.voice };
+  try { jv = await api('/api/jarvis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (e) { if (e.message !== '401') toast('Değiştirilemedi', true); }
+  render();
+}
+
+function settingsPanel() {
+  const sw = (key, on, label, extra = '') => `<button class="switch" role="switch" aria-checked="${!!on}" aria-label="${label}" data-vopt="${key}" ${extra}></button>`;
+  const permBtn = (attr, ok) => `<button class="btn small" ${attr}="1">${ok ? 'Açık' : 'İzin ver'}</button>`;
+  const app = nativeVoice ? EvimApp : null;
+  const has = fn => !!app && app[fn] !== undefined;
+  const list = rows => `<div class="monrow list">${rows.join('')}</div>`;
+  const sel = (id, label, attr, opts) => `<div class="srow col"><div><div class="t"><label for="${id}">${label}</label></div></div><select id="${id}" class="field" ${attr}>${opts}</select></div>`;
+
+  // 1) Ses ve konuşma
+  const ses = [];
+  if (has('getOneVoice')) ses.push(srow('Tek ses (telefonun sesi)', 'Her zaman aynı ses: bilgisayar açık ya da kapalı fark etmez', swt('onevoice', app.getOneVoice(), 'Tek ses')));
+  if (voiceSupported) ses.push(srow('Sesli yanıt', '', swt('speak', voiceSpeakOn(), 'Sesli yanıt')));
+  const oneV = has('getOneVoice') && app.getOneVoice();          // tek ses açıkken hub/PC sesi kullanılmaz: ilgili satırlar gizlenir
+  if (!oneV) ses.push(srow('Jarvis sesi', jv == null ? 'Kontrol ediliyor…' : '', sw('jvoice', jv && jv.voice, 'Jarvis sesi', jv ? '' : 'disabled')));
+
+  ses.push(sel('vstyle', 'Ses tarzı', `data-vstyle ${jv ? '' : 'disabled'}`,
+    `<option value="jarvis" ${!jv || jv.style !== 'friday' ? 'selected' : ''}>Jarvis (erkek)</option><option value="friday" ${jv && jv.style === 'friday' ? 'selected' : ''}>Friday (kadın)</option>`));
+  if (!oneV) ses.push(sel('vengine', 'Ses kaynağı', `data-vengine ${jv ? '' : 'disabled'}`,
+    `<option value="auto" ${!jv || jv.engine !== 'gemini' ? 'selected' : ''}>Otomatik</option><option value="gemini" ${jv && jv.engine === 'gemini' ? 'selected' : ''} ${jv && jv.available ? '' : 'disabled'}>Gemini (kotalı)</option>`));
+  if (window.EvimApp && EvimApp.getTtsVoices) {
+    let voices = []; try { voices = JSON.parse(EvimApp.getTtsVoices()); } catch {}
+    const cur = EvimApp.getTtsVoice ? EvimApp.getTtsVoice() : '';
+    ses.push(`<div class="srow col"><div><div class="t"><label for="tvoice">Telefonun sesi</label></div></div>
+      <select id="tvoice" class="field" data-ttsvoice><option value="">Varsayılan Türkçe ses</option>${voices.map(v => `<option value="${esc(v.n)}" ${v.n === cur ? 'selected' : ''}>${esc(v.l)}</option>`).join('')}</select>
+      <button class="btn small" data-act="voicetest">Dene</button></div>`);
+  }
+  const wm = warmSt;
+  if (!oneV) ses.push(srow('Çevrimdışı ses paketi',
+    wm == null ? 'Kontrol ediliyor…' : wm.running ? `Hazırlanıyor ${wm.done}/${wm.total}` : `${wm.ready}/${wm.total} hazır${wm.error ? ' · ' + esc(wm.error) : ''}`,
+    `<button class="btn small" data-act="warm" ${!wm || wm.running || !wm.pc || wm.ready >= wm.total ? 'disabled' : ''}>Hazırla</button>`));
+
+  // 2) Dinleme ve uyandırma
+  const din = [];
+  if (has('getWake')) {
+    din.push(srow('Sesle uyandır', '', swt('wake', app.getWake(), 'Sesle uyandır')));
+    if (has('getWakePhrases')) din.push(sel('wakePhrase', 'Uyandırma cümlesi', 'data-wakephrase',
+      app.getWakePhrases().split('|').map(p => `<option value="${esc(p)}" ${p === app.getWakePhrase() ? 'selected' : ''}>${esc(p.replace(/\b\w/g, c => c.toUpperCase()))}</option>`).join('')));
+  }
+  din.push(srow('Sohbet modu', 'Bir kez uyandırınca konuşmayı sürdür', swt('chat', chatOn(), 'Sohbet modu')));
+  if (has('getAutoListen')) din.push(srow('Uygulama açılınca dinle', '', swt('auto', app.getAutoListen(), 'Uygulama açılınca dinle')));
+  if (has('getWifiOnly')) din.push(srow('Wi-Fi dışında dinlemeyi durdur', 'Pil harcamaz; eve gelince kendiliğinden açılır', swt('wifionly', app.getWifiOnly(), 'Wi-Fi dışında dinlemeyi durdur')));
+  if (has('getNightOff')) din.push(srow('Gece dinlemeyi kapat (01:00-07:00)', '', swt('nightoff', app.getNightOff(), 'Gece dinlemeyi kapat')));
+  if (has('getInterrupt')) din.push(srow('Konuşmayı kesme', '', swt('interrupt', app.getInterrupt(), 'Konuşmayı kesme')));
+  if (has('getAutoArrive')) din.push(srow('Eve gelince otomatik', '', swt('autoarrive', app.getAutoArrive(), 'Eve gelince otomatik')));
+
+  // 3) Alarm ve hatırlatıcı
+  const alm = [];
+  if (has('pickSound')) {
+    const sndRow = (kind, title, sub) => srow(title, esc(app.getSoundName(kind)) + ' · ' + sub,
+      `<span class="pair"><button class="btn small" data-snd="${kind}">Seç</button><button class="btn small" data-sndtest="${kind}">Dene</button></span>`);
+    alm.push(sndRow('alarm', 'Alarm sesi', 'uzun, tekrar eder'));
+    alm.push(sndRow('rem', 'Hatırlatıcı sesi', 'kısa ve sade'));
+  }
+
+  // 4) İzinler
+  const izn = [];
+  if (has('isPhoneAdmin')) izn.push(srow('Telefon kontrolü (ekranı kapat)', '', permBtn('data-phoneadmin', app.isPhoneAdmin())));
+  if (has('hasPhonePerms')) izn.push(srow('Arama ve mesaj', '', permBtn('data-phoneperms', app.hasPhonePerms())));
+  if (has('getConfirmCalls')) izn.push(srow('Aramadan önce onay sor', '', swt('confirmcalls', app.getConfirmCalls(), 'Aramadan önce onay sor')));
+  if (has('hasCalendar')) izn.push(srow('Takvim', '', permBtn('data-calaccess', app.hasCalendar())));
+  if (has('hasNotifAccess')) izn.push(srow('Bildirim erişimi', 'Mesajları okuyup cevap vermek için', permBtn('data-notifaccess', app.hasNotifAccess())));
+  if (has('hasDndAccess')) izn.push(srow('Rahatsız etme', '', permBtn('data-dndaccess', app.hasDndAccess())));
+
+  // 5) Yapay zekâ
+  const yz = [srow('Yapay zekâ yedeği (Gemini)', ai == null ? 'Kontrol ediliyor…' : !ai.available ? 'Anahtar yok' : 'Kurallar anlamayınca devreye girer',
+    sw('ai', ai && ai.available && ai.on, 'Yapay zekâ yedeği', ai && ai.available ? '' : 'disabled'))];
+  yz.push(srow('Jarvis üslubu', 'Cevaplara "efendim" gibi hitap ekler', sw('persona', jv && jv.persona, 'Jarvis üslubu', jv ? '' : 'disabled')));
+
+  // 6) Uygulama ve sunucu
+  const uyg = [];
+  if (has('apkUpdate')) uyg.push(srow('Uygulama güncellemesi', 'Sürüm ' + esc(has('getAppVersion') ? app.getAppVersion() : '?'), `<button class="btn small" data-apkupd="1">Güncelle</button>`));
+  uyg.push(srow(upd.title, upd.msg, `<button class="primary sm" data-upd="${upd.btn}" ${upd.busy || !pcState.online ? 'disabled' : ''}>${upd.btnText}</button>`));
+  if (window.EvimApp && EvimApp.changeServer) uyg.push(srow('Sunucu adresi', '', '<button class="btn small" data-act="srv">Değiştir</button>'));
+
+  // 7) Sorun giderme
+  const tani = [];
+  if (has('phoneDo')) tani.push(srow('Gerçek alarmı dene (20 sn)', 'Normal zamanlayıcı kurar', `<button class="btn small" data-testreal="1">Kur</button>`));
+  if (has('alarmReport')) tani.push(srow('Alarm durum raporu', 'Alarmlar çalmazsa nedenini gösterir', `<button class="btn small" data-alarmrep="1">Göster</button>`));
+
+  const note = !voiceSupported ? '<p class="srow"><small>Tarayıcıda sesli komut için https gerekir; Android uygulamasını kullan.</small></p>' : '';
+  return `<section id="pc" aria-label="Ayarlar">
+    ${note}
+    ${fold('g-ses', 'Ses ve konuşma', list(ses))}
+    ${din.length ? fold('g-din', 'Dinleme ve uyandırma', list(din)) : ''}
+    ${fold('g-alm', 'Alarm ve hatırlatıcı', list(alm) + remHtml())}
+    ${izn.length ? fold('g-izn', 'İzinler', list(izn)) : ''}
+    ${fold('g-yz', 'Yapay zekâ', list(yz))}
+    ${fold('g-uyg', 'Uygulama ve sunucu', list(uyg))}
+    ${fold('g-lst', 'Liste ve notlar', listsHtml())}
+    ${fold('g-sec', 'Güvenlik', `<form id="pinForm">
+      <label for="pinCur">Şimdiki PIN</label>
+      <input id="pinCur" class="field" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <label for="pinNew">Yeni PIN (4-12 rakam)</label>
+      <div class="row"><input id="pinNew" class="field" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,12}" required><button class="primary" type="submit">Kaydet</button></div></form>
+      <form id="guestForm">
+      <label for="guestCur">Ana PIN</label>
+      <input id="guestCur" class="field" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <label for="guestNew">Misafir PIN (boş = kaldır)</label>
+      <div class="row"><input id="guestNew" class="field" type="password" inputmode="numeric" pattern="[0-9]{4,12}|" autocomplete="off"><button class="primary" type="submit">Kaydet</button></div></form>`)}
+    ${fold('g-help', 'Yardım ve sorun giderme', `<ul class="vhelp">
+      <li>Bilgisayar: "film modunu aç", "parlaklığı yüzde 40 yap", "discordu aç", "bilgisayarı kilitle"</li>
+      <li>Telefon: "telefonun ekranını kapat", "el fenerini aç", "yarın sabah 7de alarm kur", "10 dakika sonra hatırlat"</li>
+      <li>Liste: "alışveriş listesine süt ekle", "listemde ne var", "not al: …"</li>
+      <li>Diğer: "anneyi ara", "bugün takvimimde ne var", "yarın hava nasıl", "günaydın", "iyi geceler"</li>
+    </ul>${tani.length ? list(tani) : ''}${diagHtml()}`)}
+    <button class="btn small danger" data-act="logout">${ic('x')}Çıkış yap</button>
+  </section>`;
+}
+
+// Telefon sunucusunu güncelleme: kod bilgisayardaki ajandan gelir (imzalı); uygulamayı yeni sürümle yeniden başlatır.
+let upd = { title: 'Telefon sunucusu', msg: 'Yeni sürüm var mı bakmak için dokunun', btn: 'check', btnText: 'Kontrol et', up: false, busy: false };
+async function updCheck() {
+  upd = { ...upd, busy: true, msg: 'Kontrol ediliyor…' }; render();
+  try {
+    const r = await api('/api/update', { timeout: 30000 });
+    if (r.error) throw new Error(r.error);
+    upd = r.upToDate
+      ? { title: 'Güncel', msg: 'Sürüm ' + r.version, btn: 'check', btnText: 'Yeniden kontrol et', up: true, busy: false }
+      : { title: 'Yeni sürüm hazır', msg: r.changed.length + ' dosya güncellenecek (şimdiki sürüm ' + r.version + ')', btn: 'apply', btnText: 'Güncelle', up: false, busy: false };
+  } catch (e) {
+    if (e.message === '401') return;
+    upd = { title: 'Kontrol edilemedi', msg: 'Bilgisayar açık mı? ' + esc(e.message), btn: 'check', btnText: 'Tekrar dene', up: false, busy: false };
+  }
+  render();
+}
+async function updApply() {
+  if (!(await confirmDlg('Telefon sunucusu yeni sürüme geçecek ve yeniden başlayacak. Birkaç saniye sonra yeniden giriş gerekebilir.'))) return;
+  upd = { ...upd, busy: true, msg: 'Güncelleniyor…' }; render();
+  try {
+    const r = await api('/api/update', { method: 'POST', timeout: 60000 });
+    if (!r.ok) throw new Error(r.error || 'güncellenemedi');
+    upd = { title: 'Güncellendi', msg: r.restart ? 'Sunucu yeniden başlıyor, sayfa yenilenecek…' : 'Sürüm ' + r.version, btn: 'check', btnText: 'Yeniden kontrol et', up: true, busy: true };
+    render();
+    setTimeout(() => location.reload(), r.restart ? 6000 : 800);
+  } catch (e) {
+    if (e.message === '401') return;
+    upd = { title: 'Güncellenemedi', msg: esc(e.message), btn: 'check', btnText: 'Tekrar dene', up: false, busy: false };
+    render();
+  }
+}
+
+// Monitör kategorisi: her monitör kendi kartında (güç, parlaklık, mavi ışık). Altta tüm ekranlar için tek dokunuş.
+function monitorPanel() {
+  if (!pcState.online) return `<section id="pc" aria-label="Monitörler">
+    <div class="pcstatus"><div class="state" role="status"><div>Bilgisayar kapalı<small>Monitörleri yönetmek için bilgisayarın açık olması gerekir</small></div></div>
+    ${pcState.canWake ? '<button class="primary" data-pc="wake">Bilgisayarı aç</button>' : ''}</div></section>`;
+  if (monitorsDown) return `<section id="pc" aria-label="Monitörler"><div class="pcstatus"><div class="state" role="status"><div>Monitör uygulaması çalışmıyor<small>Bilgisayarda Controller Parlaklık uygulaması açılamadı. Bilgisayarın başında tepsideki simgeyi kontrol edin.</small></div></div></div></section>`;
+  if (!monitors.length) return`<section id="pc" aria-label="Monitörler"><div class="pcstatus up"><div class="state" role="status"><div>Monitörler yükleniyor…</div></div></div></section>`;
+  return `<section id="pc" aria-label="Monitörler">` + monitors.map(m => {
+    const min = m.soft ? 15 : 0, title = m.soft ? 'Yan monitör' : (m.index === 0 ? 'Ana monitör' : 'Monitör ' + (m.index + 1));
+    const sub = m.soft ? 'Yazılımla karartma' : m.name, state = m.pending ? 'Açılıyor…' : m.off ? 'Kapalı' : 'Açık';
+    const dis = m.off || m.pending ? 'disabled' : '';
+    return `
+    <div class="monrow ${m.off || m.pending ? 'is-off' : ''}">
+      <div class="mhead"><div><div class="mtitle">${title}</div><div class="msub">${sub}</div></div><span class="mstate" role="status">${state}</span></div>
+      <div class="mpow">
+        <button class="btn small danger" data-mpow="${m.index}:off" aria-label="${title} kapat">${ic('monitor-off')}Kapat</button>
+        <button class="btn small" data-mpow="${m.index}:on" aria-label="${title} aç">${ic('monitor')}Aç</button>
+      </div>
+      <div class="label"><span>Parlaklık</span><b data-val="%">${m.brightness}%</b></div>
+      <input type="range" min="${min}" max="100" value="${m.brightness}" data-mon="${m.index}" aria-label="${title} parlaklığı" ${dis} style="--p:${(m.brightness - min) / (100 - min) * 100}%">
+      ${m.soft ? '<div class="hint">Arka ışığı kısmaz, ekranı karartır. "Kapat" ekranı tam siyah örter.</div>' : ''}
+      ${m.blue !== undefined ? `<div class="label"><span>Mavi ışık filtresi</span><b data-valb>${m.blue ? m.blue + '%' : 'Kapalı'}</b></div>
+      <input type="range" min="0" max="100" value="${m.blue}" data-mon="${m.index}" data-blue aria-label="${title} mavi ışık filtresi" ${dis} style="--p:${m.blue}%">` : ''}
+    </div>`;
+  }).join('') + `
+    <h2>Tüm ekranlar</h2>
+    <div class="pcgrid">
+      <button class="btn" data-pc="screenoff">${ic('monitor-off')}Hepsini kapat</button>
+      <button class="btn" data-pc="screenon">${ic('monitor')}Hepsini aç</button>
+    </div>
+  </section>`;
+}
+
+// Robot süpürge: durum ve pil robottan yerel ağdan okunur; komutlar telefon sunucusundan robota gider.
+let robot = null, robotBusy = false;
+async function loadRobot() {
+  try { const r = await api('/api/robot'); if (JSON.stringify(r) !== JSON.stringify(robot)) { robot = r; if (room === 'Robot' && Date.now() > busyUntil) render(); } }
+  catch (e) { if (e.message !== '401' && !robot) { robot = { configured: true, online: false }; if (room === 'Robot') render(); } }
+}
+async function robotCmd(name) {
+  if (robotBusy) return;
+  robotBusy = true;
+  try {
+    const r = await api('/api/robot/' + name, { method: 'POST', timeout: 12000 });
+    toast(r.ok ? 'Gönderildi' : (r.error || 'Robot komutu başarısız'), !r.ok);
+  } catch (e) { if (e.message !== '401') toast('Gönderilemedi', true); }
+  robotBusy = false;
+  setTimeout(loadRobot, 1500); setTimeout(loadRobot, 5000);
+}
+function robotPanel() {
+  if (!robot) return `<section id="pc" aria-label="Robot süpürge"><div class="pcstatus up"><div class="state" role="status"><div>Robot yükleniyor…</div></div></div></section>`;
+  if (!robot.configured) return `<section id="pc" aria-label="Robot süpürge"><div class="pcstatus"><div class="state" role="status"><div>Robot ayarlanmamış<small>Bilgisayar açıkken ayarı telefona aktarın</small></div></div>
+    <button class="primary" data-robot="sync" ${pcState.online ? '' : 'disabled'}>Aktar</button></div></section>`;
+  if (!robot.online) return `<section id="pc" aria-label="Robot süpürge"><div class="pcstatus"><div class="state" role="status"><div>Robot yanıt vermiyor<small>Robotun Wi-Fi'ye bağlı olduğundan emin olun</small></div></div>
+    <button class="primary" data-robot="refresh">Tekrar dene</button></div></section>`;
+  const fault = robot.fault ? `<div class="hint">Robot hata bildiriyor (kod ${esc(String(robot.fault))}). Uygulamasından bakın.</div>` : '';
+  return `<section id="pc" aria-label="Robot süpürge">
+    <div class="monrow">
+      <div class="mhead"><div><div class="mtitle">Robot süpürge</div><div class="msub">${esc(robot.state)}</div></div><span class="mstate" role="status">${robot.battery == null ? '—' : robot.battery + '%'}</span></div>
+      <div class="label"><span>Pil</span><b>${robot.battery == null ? '—' : robot.battery + '%'}</b></div>
+      <input type="range" min="0" max="100" value="${robot.battery || 0}" disabled aria-label="Pil" style="--p:${robot.battery || 0}%">
+      ${fault}
+    </div>
+    <div class="pcgrid">
+      <button class="btn" data-robot="start">Temizle</button>
+      <button class="btn" data-robot="pause">Durdur</button>
+      <button class="btn" data-robot="dock">Şarja dön</button>
+      <button class="btn" data-robot="locate">Beni bul</button>
+    </div>
+    ${fold('rset', 'Temizlik ayarları', `<div class="monrow">
+      <div class="label"><span>Emiş gücü</span><b>${['Sessiz', 'Standart', 'Orta', 'Güçlü'][robot.suction] || '—'}</b></div>
+      <input type="range" min="0" max="3" step="1" value="${robot.suction ?? 1}" data-rset="suction" aria-label="Emiş gücü" style="--p:${(robot.suction ?? 1) / 3 * 100}%">
+      <div class="label"><span>Paspas suyu</span><b>${['', 'Az', 'Orta', 'Çok'][robot.water] || '—'}</b></div>
+      <input type="range" min="1" max="3" step="1" value="${robot.water ?? 2}" data-rset="water" aria-label="Paspas suyu" style="--p:${((robot.water ?? 2) - 1) / 2 * 100}%">
+      <div class="label"><span>Robot ses seviyesi</span><b>${robot.volume ?? '—'}%</b></div>
+      <input type="range" min="0" max="100" step="5" value="${robot.volume ?? 50}" data-rset="volume" aria-label="Robot ses seviyesi" style="--p:${robot.volume ?? 50}%">
+    </div>`)}
+    ${fold('dnd', `Rahatsız etme modu · ${robot.dndOn ? 'açık' : 'kapalı'}`, `<div class="pcstatus ${robot.dndOn ? 'up' : ''}">
+      <div class="state" role="status"><div>${robot.dndOn ? 'Açık' : 'Kapalı'}<small>${esc(robot.dndStart || '—')} – ${esc(robot.dndEnd || '—')} arası sessiz</small></div></div>
+      <button class="primary" data-robot="dnd">${robot.dndOn ? 'Kapat' : 'Aç'}</button>
+    </div>
+    <form id="dndForm" class="row">
+      <input class="field" id="dndStart" type="time" value="${esc(robot.dndStart || '22:00')}" aria-label="Başlangıç">
+      <input class="field" id="dndEnd" type="time" value="${esc(robot.dndEnd || '08:00')}" aria-label="Bitiş">
+      <button class="primary" type="submit">Saati kaydet</button>
+    </form>`)}
+    ${fold('maint', 'Bakım ve geçmiş', `<div class="monrow">
+      <div class="label"><span>Ana fırça ömrü</span><b>${robot.brushMain ?? '—'}%</b></div>
+      <input type="range" min="0" max="100" value="${robot.brushMain || 0}" disabled aria-label="Ana fırça ömrü" style="--p:${robot.brushMain || 0}%">
+      <div class="label"><span>Yan fırça ömrü</span><b>${robot.brushSide ?? '—'}%</b></div>
+      <input type="range" min="0" max="100" value="${robot.brushSide || 0}" disabled aria-label="Yan fırça ömrü" style="--p:${robot.brushSide || 0}%">
+      <div class="label"><span>Filtre ömrü</span><b>${robot.filter ?? '—'}%</b></div>
+      <input type="range" min="0" max="100" value="${robot.filter || 0}" disabled aria-label="Filtre ömrü" style="--p:${robot.filter || 0}%">
+      <div class="hint">Toplam: ${robot.totalTimes ?? '—'} temizlik, ${robot.totalArea ?? '—'} m², ${robot.totalTime ?? '—'} dk. Son temizlik: ${robot.lastArea ?? '—'} m², ${robot.lastTime ?? '—'} dk.</div>
+    </div>`)}
+  </section>`;
+}
+async function robotSet(key, value) {
+  try {
+    const r = await api('/api/robot/set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value }), timeout: 12000 });
+    toast(r.ok ? 'Kaydedildi' : (r.error || 'Kaydedilemedi'), !r.ok);
+  } catch (e) { if (e.message !== '401') toast('Gönderilemedi', true); }
+  loadRobot();
+}
+
+// Odam: odadaki cihazlar (şimdilik Xbox One). Xbox açıkken keşfe yanıt verir; uykudaysa "Aç" onu uyandırır.
+let xbox = null;
+async function loadXbox() {
+  try { const r = await api('/api/xbox'); if (JSON.stringify(r) !== JSON.stringify(xbox)) { xbox = r; if (room === 'Odam' && Date.now() > busyUntil) render(); } }
+  catch (e) { if (e.message !== '401' && !xbox) { xbox = { configured: true, online: false, unknown: true }; if (room === 'Odam') render(); } }
+}
+function roomPanel() {
+  const x = xbox;
+  const card = !x ? `<div class="pcstatus up"><div class="state" role="status"><div>Xbox yükleniyor…</div></div></div>`
+    : !x.configured ? `<div class="pcstatus"><div class="state" role="status"><div>Xbox ayarlanmamış<small>Bilgisayar açıkken ayar telefona aktarılır</small></div></div></div>`
+    : `<div class="pcstatus ${x.online ? 'up' : ''}"><div class="state" role="status"><div>${esc(x.name || 'Xbox')}<small>${x.online ? 'Açık' : 'Kapalı ya da uykuda'}</small></div></div></div>`;
+  return `<section id="pc" aria-label="Odam"><h2>Xbox</h2>${card}</section>`;
+}
+
+// Kamera: telefon sunucusu RTSP akışından kare alır; burada 1,5 sn'de bir yenilenir (yalnızca sekme açıkken).
+let camTimer = 0, camHd = false, camUrl = '', camCh = 1, camCount = 4, camKey = '', camSeq = 0;
+async function camOpen() {
+  try { const r = await api('/api/camera'); if (r.channels && r.channels !== camCount) { camCount = r.channels; if (room === 'Kamera') render(); } } catch {}
+  camTick();
+}
+function cameraPanel() {
+  return `<section id="pc" aria-label="Kamera">
+    <div class="pcgrid">${Array.from({ length: camCount }, (_, i) =>
+      `<button class="btn small" data-camch="${i + 1}" aria-pressed="${camCh === i + 1}">Kamera ${i + 1}</button>`).join('')}</div>
+    <div class="monrow">
+      <div class="mhead"><div><div class="mtitle">Kamera ${camCh}</div><div class="msub" id="camSub">Bağlanıyor…</div></div>
+        <button class="btn small" data-cam="hd" aria-pressed="${camHd}">${camHd ? 'Yüksek kalite' : 'Hızlı'}</button></div>
+      <img id="camImg" alt="Kamera görüntüsü" style="width:100%;border-radius:12px;background:var(--surface-2);min-height:160px;display:block">
+    </div></section>`;
+}
+let camGen = 0;   // yeni döngü başlayınca eskisi kendiliğinden durur
+async function camTick() {
+  clearTimeout(camTimer);
+  if (room !== 'Kamera') return;
+  const gen = ++camGen;
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    const want = camCh + ':' + camHd;
+    const r = await fetch('/api/camera/snapshot?ch=' + camCh + '&hd=' + (camHd ? 1 : 0) + '&after=' + (camKey === want ? camSeq : 0), { headers: { Authorization: 'Bearer ' + store.get() }, signal: ctl.signal });
+    clearTimeout(timer);
+    if (r.status === 401) { showLogin(); return; }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'görüntü alınamadı');
+    const blob = await r.blob();
+    if (gen !== camGen || room !== 'Kamera') return;        // araya yeni döngü girdi ya da sekme değişti
+    camKey = want; camSeq = Number(r.headers.get('X-Seq')) || 0;
+    const url = URL.createObjectURL(blob), img = $('camImg');
+    if (img) { img.src = url; if (camUrl) URL.revokeObjectURL(camUrl); camUrl = url; $('camSub').textContent = new Date().toLocaleTimeString('tr-TR'); }
+    else URL.revokeObjectURL(url);
+    camTimer = setTimeout(camTick, 30);
+  } catch (e) {
+    if (gen !== camGen) return;
+    const s = $('camSub'); if (s) s.textContent = 'Görüntü yok: ' + esc(e.name === 'AbortError' ? 'zaman aşımı' : e.message);
+    camTimer = setTimeout(camTick, 3000);
+  }
+}
+
+async function pc(action, body) {
+  try {
+    const r = await api('/api/pc/' + action, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) });
+    toast(r.ok ? (action === 'wake' ? 'Uyandırma sinyali gönderildi' : 'Gönderildi') : (r.error || 'Komut başarısız'), !r.ok);
+  } catch (e) { if (e.message !== '401') toast('Gönderilemedi', true); }
+}
+
+// Yeniden çizimde klavye/ekran okuyucu odağını koru.
+const focusKey = el => el && (el.dataset.room ? 'r:' + el.dataset.room : el.dataset.mpow ? 'm:' + el.dataset.mpow : '');
+function render() {
+  const key = focusKey(document.activeElement);
+  const rooms = ['Bilgisayar', 'Monitör', 'Robot', 'Kamera', 'Odam', 'Ayarlar'];
+  const roomIc = { 'Bilgisayar':'monitor', 'Monitör':'sun', 'Robot':'bot', 'Kamera':'camera', 'Odam':'house', 'Ayarlar':'sliders' };
+  $('tabs').innerHTML = rooms.map(r => `<button data-room="${r}" aria-current="${r === room}">${ic(roomIc[r])}${r}</button>`).join('');
+  $('mic').hidden = !voiceSupported || room === 'Ayarlar';   // Ayarlar'da düğmelerin üstüne binmesin
+  $('grid').innerHTML = room === 'Bilgisayar' ? pcPanel() : room === 'Monitör' ? monitorPanel() : room === 'Robot' ? robotPanel() : room === 'Kamera' ? cameraPanel()
+    : room === 'Ayarlar' ? settingsPanel() : roomPanel();
+  if (key) [...document.querySelectorAll('[data-room],[data-mpow]')].find(el => focusKey(el) === key)?.focus({ preventScroll:true });
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.act === 'logout') {
+    try { await api('/api/logout', { method:'POST' }); } catch {}
+    store.set(''); monitors = []; pcState = { online:false, canWake:false }; room = 'Bilgisayar'; render(); showLogin();
+  }
+  else if (t.dataset.act === 'srv') EvimApp.changeServer();
+  else if (t.dataset.act === 'voicetest') { try { EvimApp.previewVoice(); } catch {} }
+  else if (t.dataset.act === 'warm') startWarm();
+  else if (t.id === 'mic' || t.id === 'vagain') voiceStart(false);
+  else if (t.id === 'vclose') voiceClose();
+  else if (t.dataset.vopt) {
+    if (t.dataset.vopt === 'speak') { try { localStorage.setItem('speak', voiceSpeakOn() ? '0' : '1'); } catch {} }
+    else if (t.dataset.vopt === 'ai') { toggleAi(); return; }
+    else if (t.dataset.vopt === 'persona' || t.dataset.vopt === 'jvoice') { toggleJarvis(t.dataset.vopt); return; }
+    else if (t.dataset.vopt === 'wake') EvimApp.setWake(!EvimApp.getWake());
+    else if (t.dataset.vopt === 'confirmcalls') { try { EvimApp.setConfirmCalls(!EvimApp.getConfirmCalls()); } catch {} }
+    else if (t.dataset.vopt === 'autoarrive') { try { EvimApp.setAutoArrive(!EvimApp.getAutoArrive()); } catch {} }
+    else if (t.dataset.vopt === 'onevoice') { try { EvimApp.setOneVoice(!EvimApp.getOneVoice()); } catch {} }
+    else if (t.dataset.vopt === 'wifionly') { try { EvimApp.setWifiOnly(!EvimApp.getWifiOnly()); } catch {} }
+    else if (t.dataset.vopt === 'nightoff') { try { EvimApp.setNightOff(!EvimApp.getNightOff()); } catch {} }
+    else if (t.dataset.vopt === 'interrupt') { try { EvimApp.setInterrupt(!EvimApp.getInterrupt()); } catch {} }
+    else if (t.dataset.vopt === 'chat') { try { if (EvimApp.setChat) EvimApp.setChat(!chatOn()); else localStorage.setItem('chat', chatOn() ? '0' : '1'); } catch {} }
+    else if (EvimApp.setAutoListen) EvimApp.setAutoListen(!EvimApp.getAutoListen());
+    render();
+  }
+  else if (t.dataset.diag) { loadDiag(); }
+  else if (t.dataset.rem) { try { EvimApp.cancelReminder(t.dataset.rem); } catch {} render(); }
+  else if (t.dataset.lst) { const [op, list, idx] = t.dataset.lst.split(':'); lstOp({ op, list, index: Number(idx) }); }
+  else if (t.dataset.phoneperms) { try { if (!EvimApp.hasPhonePerms()) EvimApp.requestPhonePerms(); } catch {} }
+  else if (t.dataset.notifaccess) { try { if (!EvimApp.hasNotifAccess()) EvimApp.openNotifAccess(); } catch {} }
+  else if (t.dataset.calaccess) { try { if (!EvimApp.hasCalendar()) EvimApp.requestCalendar(); } catch {} }
+  else if (t.dataset.dndaccess) { try { if (!EvimApp.hasDndAccess()) EvimApp.openDndAccess(); } catch {} }
+  else if (t.dataset.apkupd) { window.apkMsg = m => toast(m); try { EvimApp.apkUpdate(); } catch {} }
+  else if (t.dataset.testreal) { try { const e = EvimApp.phoneDo(JSON.stringify([{ cmd: 'timer_set', sec: 20, label: 'Deneme' }])); toast(e || '20 saniye sonra zamanlayıcı çalmalı'); } catch {} }
+  else if (t.dataset.alarmrep) { try { confirmDlg(EvimApp.alarmReport()); } catch {} }
+  else if (t.dataset.snd) { try { EvimApp.pickSound(t.dataset.snd); } catch {} }
+  else if (t.dataset.sndtest) { try { EvimApp.testSound(t.dataset.sndtest); } catch {} }
+  else if (t.dataset.phoneadmin) { try { if (!EvimApp.isPhoneAdmin()) EvimApp.enablePhoneAdmin(); } catch {} }
+  else if (t.dataset.upd) { if (t.dataset.upd === 'apply') updApply(); else updCheck(); }
+  else if (t.dataset.room) { room = t.dataset.room; render(); if (room === 'Monitör') loadMonitors(); if (room === 'Robot') loadRobot(); if (room === 'Kamera') camOpen(); if (room === 'Bilgisayar') loadVolume(); if (room === 'Odam') loadXbox(); if (room === 'Ayarlar') { loadAi(); loadJarvis(); loadWarm(); loadLists(); } }
+  else if (t.dataset.cam) { camHd = !camHd; render(); camTick(); }
+  else if (t.dataset.camch) { camCh = Number(t.dataset.camch); render(); camTick(); }
+  else if (t.dataset.robot) {
+    if (t.dataset.robot === 'refresh') loadRobot();
+    else if (t.dataset.robot === 'dnd') robotSet('dndOn', !robot.dndOn);
+    else if (t.dataset.robot === 'sync') { try { const r = await api('/api/robot/sync', { method: 'POST', timeout: 15000 }); toast(r.ok ? 'Robot ayarı alındı' : (r.error || 'Aktarılamadı'), !r.ok); } catch (e) { if (e.message !== '401') toast('Aktarılamadı', true); } loadRobot(); }
+    else if (t.dataset.robot === 'start' && !(await confirmDlg('Robot temizliğe başlasın mı?'))) return;
+    else robotCmd(t.dataset.robot);
+  }
+  else if (t.dataset.mpow) {
+    // Monitör aç/kapat: ekranda hemen göster, gerçek durumu birkaç saniye sonra ajandan oku.
+    const [i, st] = t.dataset.mpow.split(':'), mon = monitors.find(m => m.index === Number(i));
+    pc('brightness', { index: Number(i), value: st === 'on' ? 1 : 0, kind: 'power' });
+    if (mon) { mon.off = st === 'off'; mon.pending = st === 'on' && !mon.soft; render(); }
+    setTimeout(loadMonitors, 2500); setTimeout(loadMonitors, 7000); setTimeout(loadMonitors, 12000);
+  }
+  else if (t.dataset.pc) {
+    if (!t.dataset.ask || await confirmDlg(t.dataset.ask)) {
+      pc(t.dataset.pc);
+      if (t.dataset.pc === 'shutdown' || t.dataset.pc === 'restart') { powerUntil = Date.now() + 12000; render(); setTimeout(render, 12100); }   // kısa süre "iptal et" göster
+      else if (t.dataset.pc === 'cancel') { powerUntil = 0; render(); }
+    }
+    if (['volup', 'voldown', 'mute'].includes(t.dataset.pc)) setTimeout(loadVolume, 500);   // kaydırıcı yeni seviyeyi göstersin
+  }
+});
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'pinForm') return;
+  e.preventDefault();
+  try {
+    const r = await api('/api/pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current: $('pinCur').value, pin: $('pinNew').value }) });
+    toast(r.ok ? 'PIN değiştirildi' : (r.error || 'PIN değişmedi'), !r.ok);
+    if (r.ok) { $('pinCur').value = ''; $('pinNew').value = ''; }
+  } catch (err) {
+    if (err.message === '429') toast('Çok fazla deneme, bir dakika bekleyin', true);
+    else if (err.message !== '401') toast('Gönderilemedi', true);
+  }
+});
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'dndForm') return;
+  e.preventDefault();
+  await robotSet('dndStart', $('dndStart').value);
+  await robotSet('dndEnd', $('dndEnd').value);
+});
+
+// Robot kaydırıcıları: bırakılınca tek seferde gönder.
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.rset) return;
+  robotSet(t.dataset.rset, Number(t.value));
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'openForm') return;
+  e.preventDefault(); pc('open', { url: $('openUrl').value });
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.wakephrase !== undefined && window.EvimApp && EvimApp.setWakePhrase) { EvimApp.setWakePhrase(t.value); toast('Uyandırma cümlesi: ' + t.value); }
+  else if (t.dataset && t.dataset.vstyle !== undefined) {
+    api('/api/jarvis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ style: t.value }) })
+      .then(r => { jv = r; try { if (window.EvimApp && EvimApp.setVoiceStyle) EvimApp.setVoiceStyle(r.style); } catch {} toast('Ses tarzı: ' + (r.style === 'friday' ? 'Friday' : 'Jarvis')); })
+      .catch(err => { if (err.message !== '401') toast('Değiştirilemedi', true); });
+  }
+  else if (t.dataset && t.dataset.vengine !== undefined) {
+    api('/api/jarvis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine: t.value }) })
+      .then(r => { jv = r; render(); toast('Ses kaynağı: ' + (r.engine === 'gemini' ? 'Gemini' : 'Otomatik')); })
+      .catch(err => { if (err.message !== '401') toast('Değiştirilemedi', true); });
+  }
+  else if (t.dataset && t.dataset.ttsvoice !== undefined && window.EvimApp && EvimApp.setTtsVoice) { EvimApp.setTtsVoice(t.value); try { EvimApp.previewVoice(); } catch {} }
+});
+
+// Kaydırırken değeri ve dolgu çubuğunu canlı güncelle, yenilemeyi beklet.
+document.addEventListener('input', e => {
+  const t = e.target; if (t.type !== 'range') return;
+  busyUntil = Date.now() + 1500;
+  t.style.setProperty('--p', (t.value - t.min) / (t.max - t.min) * 100 + '%');
+  if (t.dataset.vol !== undefined) { $('volVal').textContent = t.value + '%'; sendVolume(Number(t.value)); return; }
+  const box = t.closest('.monrow'); if (!box) return;
+  if (t.dataset.blue !== undefined) { box.querySelector('[data-valb]').textContent = Number(t.value) ? t.value + '%' : 'Kapalı'; return; }
+  const v = box.querySelector('[data-val]'); if (v) v.textContent = t.value + v.dataset.val;   // robot kaydırıcılarında yok
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (t.type !== 'range') return;
+  if (t.dataset.rset !== undefined) return;                        // robot ayarları kendi dinleyicisinde
+  if (t.dataset.vol !== undefined) { sendVolume(Number(t.value), true); return; }
+  if (t.dataset.mon !== undefined) {
+    const blue = t.dataset.blue !== undefined, mon = monitors.find(m => m.index === Number(t.dataset.mon));
+    if (blue) mon.blue = Number(t.value); else mon.brightness = Number(t.value);
+    pc('brightness', blue ? { index: mon.index, value: Number(t.value), kind: 'blue' } : { index: mon.index, value: Number(t.value) });
+  }
+});
+
+// Sesli komut: Android uygulamasında telefonun Türkçe konuşma tanıması (EvimApp.listen), tarayıcıda webkitSpeechRecognition (yalnızca https).
+// Cümle sunucuda işleme çevrilir (/api/voice). Telefon uygulaması açılınca dinlesin diye voiceStart(true) çağırır.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const nativeVoice = !!(window.EvimApp && EvimApp.listen);
+const voiceSupported = nativeVoice || (!!SR && window.isSecureContext);
+const VOICE_ERR = { nomatch: 'Bir şey duymadım.', timeout: 'Bir şey duymadım.', permission: 'Mikrofon izni gerekli. Ayarlardan izin ver.', network: 'Konuşma tanıma için internet gerekiyor.',
+  audio: 'Mikrofon açılamadı.', busy: 'Mikrofon meşgul, tekrar dene.', other: 'Duyamadım, tekrar dene.' };
+let vActive = false, vRetried = false, vTimer = 0, vRec = null, vBegin = null, vFollow = 0;
+const voiceSpeakOn = () => { try { return localStorage.getItem('speak') !== '0'; } catch { return true; } };
+
+function voiceUi(state, text, reply, mode) {
+  $('voice').hidden = false;
+  $('vstate').textContent = state; $('vstate').className = mode || '';
+  $('vtext').textContent = text || ''; $('vreply').textContent = reply || '';
+}
+function voiceStop() {
+  vActive = false; vBegin = null; clearTimeout(vTimer);
+  try { if (nativeVoice) EvimApp.stopListening(); else if (vRec) vRec.abort(); } catch {}
+  vRec = null;
+}
+// Konuşan her şeyi (uygulamanın sesi, sunucu sesi, tarayıcı sesi) hemen durdur.
+function speechStop() {
+  try { if (window.EvimApp && EvimApp.stopSpeaking) EvimApp.stopSpeaking(); } catch {}
+  try { if (curAudio) { curAudio.pause(); curAudio = null; } } catch {}
+  try { speechSynthesis.cancel(); } catch {}
+}
+function voiceClose() { vChatLoop = false; voiceStop(); $('voice').hidden = true; speechStop(); }
+
+// Cevabı sesli oku. Android uygulamasında: sunucudaki Jarvis sesi (Ayarlar'dan açıksa ve Google kotası varsa), yoksa telefonun derin/yavaş ayarlı sesi.
+// Tarayıcıda: önce sunucu sesi (/api/tts), olmazsa tarayıcının sesi. done: konuşma bitince (konuşulmayacaksa kısa bir bekleyişle) çağrılır.
+let spkId = 0, spkWait = {}, curAudio = null;
+window.onSpeakDone = id => { const f = spkWait[id]; delete spkWait[id]; if (f) f(); };
+function voiceSpeak(t, done) {
+  let called = false;
+  const fin = () => { if (!called) { called = true; if (done) done(); } };
+  if (!t || !voiceSpeakOn()) { setTimeout(fin, 1200); return; }
+  if (window.EvimApp && EvimApp.speak) {
+    const id = ++spkId;
+    spkWait[id] = () => setTimeout(fin, 250);
+    EvimApp.speak(t, id);
+    setTimeout(() => { delete spkWait[id]; fin(); }, 25000);   // bitiş bildirilmezse de devam et
+    return;
+  }
+  browserSpeak(t, fin);
+}
+async function browserSpeak(t, fin) {
+  try {
+    const r = await api('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }), timeout: 14000 });
+    if (r.ok && r.wav) {
+      const a = curAudio = new Audio('data:audio/wav;base64,' + r.wav);
+      a.onended = a.onerror = () => setTimeout(fin, 250);
+      await a.play();
+      setTimeout(fin, 30000);
+      return;
+    }
+  } catch { /* sunucu sesi yok ya da otomatik oynatma engellendi: tarayıcı sesine dön */ }
+  if (!window.speechSynthesis) { setTimeout(fin, 1200); return; }
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'tr-TR'; u.pitch = 0.82; u.rate = 0.94;
+    u.onend = u.onerror = () => setTimeout(fin, 250);
+    speechSynthesis.speak(u);
+    setTimeout(fin, 12000);                                  // bitiş bildirilmezse de devam et
+  } catch { setTimeout(fin, 1200); }
+}
+function voiceStart(auto, cont) {
+  if (!cont) { vTurns = 0; vChatLoop = false; }
+  if (!voiceSupported || !store.get() || $('login').classList.contains('show')) return;
+  voiceStop(); speechStop();
+  vActive = true; vRetried = false;
+  voiceUi('Dinliyorum…', '', '', 'live');
+  const begin = vBegin = () => {
+    if (!vActive || vBegin !== begin) return;
+    if (nativeVoice) { EvimApp.listen(); return; }
+    const r = vRec = new SR();
+    r.lang = 'tr-TR'; r.interimResults = true; r.maxAlternatives = 1;
+    r.onresult = e => {
+      let txt = '', fin = false;
+      for (const x of e.results) { txt += x[0].transcript; if (x.isFinal) fin = true; }
+      onVoiceEvent(fin ? 'final' : 'partial', txt);
+    };
+    r.onerror = e => onVoiceEvent('error', { 'no-speech': 'timeout', 'not-allowed': 'permission', 'service-not-allowed': 'permission', network: 'network', 'audio-capture': 'audio' }[e.error] || 'other');
+    try { r.start(); } catch { onVoiceEvent('error', 'busy'); }
+  };
+  // Asistan mikrofonu bırakana kadar kısa bekle (otomatik açılışta).
+  if (auto) setTimeout(begin, 500); else begin();
+}
+window.voiceStart = voiceStart; window.voiceClose = voiceClose; window.onWakeChange = () => render();
+window.onSndChange = () => { if (room === 'Ayarlar') render(); };
+window.onTtsReady = () => { if (room === 'Ayarlar') render(); };     // telefonun ses listesi hazır olunca Ayarlar'daki listeyi doldur
+try { if (window.EvimApp && EvimApp.setToken) EvimApp.setToken(store.get()); } catch {}
+window.onVoiceEvent = (type, text) => {
+  if (!vActive) return;
+  if (type === 'partial') voiceUi('Dinliyorum…', text, '', 'live');
+  else if (type === 'final') { vActive = false; voiceSend(text); }
+  else if (type === 'error') {
+    if (text === 'busy' && !vRetried && vBegin) { vRetried = true; setTimeout(vBegin, 700); return; }
+    vActive = false;
+    if (vChatLoop && (text === 'timeout' || text === 'nomatch')) { voiceClose(); return; }
+    voiceUi(VOICE_ERR[text] || VOICE_ERR.other, '', '', 'err');
+    vTimer = setTimeout(voiceClose, 3500);
+  }
+};
+async function voiceSend(text) {
+  text = String(text || '').trim();
+  if (!text && vChatLoop) { voiceClose(); return; }
+  if (!text) { voiceUi(VOICE_ERR.nomatch, '', '', 'err'); vTimer = setTimeout(voiceClose, 3000); return; }
+  voiceUi('Anlıyorum…', text, '');
+  try {
+    const r = await api('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, phone: !!(window.EvimApp && EvimApp.phoneDo) }), timeout: 20000 });
+    if (r.phone && window.EvimApp && EvimApp.phoneDo) { try { const e = EvimApp.phoneDo(JSON.stringify(r.phone)); if (e) r.reply = e; } catch {} }   // fener, ses, ekran kilidi: bu telefonda
+    voiceUi(r.ok ? 'Tamam' : 'Olmadı', text, r.reply, r.ok ? '' : 'err');
+    const acts = (r.intents || []).map(x => x.act);
+    if (acts.some(a => ['brightness', 'blue', 'screens', 'scene'].includes(a))) setTimeout(loadMonitors, 800);
+    if (acts.some(a => a === 'volume' || a === 'scene')) setTimeout(loadVolume, 500);
+    if (r.follow) {                                          // cevap bir soru ("kapatılsın mı?"): söyledikten sonra yeniden dinle
+      const gen = ++vFollow;
+      voiceSpeak(r.reply, () => { if (gen === vFollow && !$('voice').hidden) voiceStart(false, true); });
+      return;
+    }
+    if (chatOn() && !r.end && ++vTurns < 20) {                // sohbet modu: söyledikten sonra yeniden dinle; sessizlikte sessizce kapanır
+      const gen = ++vFollow; vChatLoop = true;
+      voiceSpeak(r.reply, () => { if (gen === vFollow && !$('voice').hidden) voiceStart(false, true); });
+      return;
+    }
+    voiceSpeak(r.reply);
+  } catch (e) { if (e.message !== '401') voiceUi('Gönderilemedi', text, 'Sunucuya ulaşamadım.', 'err'); }
+  vTimer = setTimeout(voiceClose, 5000);
+}
+$('mic').hidden = !voiceSupported;
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'guestForm') return;
+  e.preventDefault();
+  try {
+    const r = await api('/api/pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guest: true, pin: $('guestNew').value.trim(), current: $('guestCur').value }) });
+    toast(r.ok ? 'Misafir PIN kaydedildi' : (r.error || 'Kaydedilemedi'), !r.ok);
+    if (r.ok) { $('guestCur').value = ''; $('guestNew').value = ''; }
+  } catch {}
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'lstForm') return;
+  e.preventDefault();
+  const text = $('lstText').value.trim();
+  if (text) lstOp({ op: 'add', list: $('lstKind').value, text });
+});
+// Android uygulamasının içinde açıldıysa sunucu adresini değiştirme düğmesi görünür.
+if (window.EvimApp) {
+  $('srv').hidden = false; $('srv').addEventListener('click', () => EvimApp.changeServer());
+}
+
+// Açılır bölümlerin açık/kapalı durumunu hatırla (sayfa veri tazelendikçe baştan çiziliyor).
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (d.dataset && d.dataset.fold) { if (d.open) openFolds.add(d.dataset.fold); else openFolds.delete(d.dataset.fold); }
+}, true);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+render(); load(); setInterval(() => { if (!document.hidden) load(); }, 2000);   // arka plandayken yoklama yok (pil)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+setInterval(() => { if (room === 'Monitör' && !document.hidden) loadMonitors(); }, 5000);   // monitör düğmeyle açılıp kapanabilir
+setInterval(() => { if (room === 'Bilgisayar' && !document.hidden) loadVolume(); }, 4000);  // ses başka yerden de değişebilir
+setInterval(() => { if (room === 'Ayarlar' && warmSt && warmSt.running && !document.hidden) loadWarm(); }, 3000);   // paket hazırlanırken ilerlemeyi göster
+setInterval(() => { if (room === 'Odam' && !document.hidden) loadXbox(); }, 6000);  // Xbox kumandayla da açılıp kapanabilir
+</script>
+</body>
+</html>

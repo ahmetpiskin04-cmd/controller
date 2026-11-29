@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ev ağındaki sunucu düz http kullanır. Hangi adreslere http ile bağlanılabileceği
+     MainActivity.normalize() içinde sınırlanır (yalnızca özel ağ adresleri; dışarısı için https şart). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

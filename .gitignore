@@ -1,0 +1,27 @@
+node_modules/
+*.log
+.env
+.DS_Store
+Thumbs.db
+# gizli ve kişisel dosyalar proje dışında durur (~/.evim); yanlışlıkla eklenmesin
+*.jks
+*.keystore
+*.pem
+local.properties
+android-signing.properties
+hub.json
+agent.json
+*-key.txt
+robot.json
+camera.json
+xbox.json
+xboxms.json
+backups/
+# derleme çıktıları ve büyük modeller
+android/build/
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/vosk-model/
+*.apk
+*.exe
+.playwright-mcp/

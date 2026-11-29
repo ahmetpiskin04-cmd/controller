@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uygulama simgesine uzun basınca çıkan kısayol: sayfa ne durumda olursa olsun sunucu adreslerini değiştirir. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_voice"
+        android:shortcutLongLabel="@string/shortcut_voice_long">
+        <intent
+            android:action="com.evim.app.VOICE"
+            android:targetClass="com.evim.app.MainActivity"
+            android:targetPackage="com.evim.app" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="change_server"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_server"
+        android:shortcutLongLabel="@string/shortcut_server_long">
+        <intent
+            android:action="com.evim.app.CHANGE_SERVER"
+            android:targetClass="com.evim.app.MainActivity"
+            android:targetPackage="com.evim.app" />
+    </shortcut>
+</shortcuts>
